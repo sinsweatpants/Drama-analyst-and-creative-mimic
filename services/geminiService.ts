@@ -2,17 +2,18 @@
 
 // Fix: Removed ResponseMimeType from import as it's not exported by @google/genai
 import { GoogleGenAI, GenerateContentResponse, Part, Content, SafetySetting, HarmCategory, HarmBlockThreshold } from "@google/genai";
-// Fix: Import ENHANCED_TASK_DESCRIPTIONS from '../constants'
-import { TaskType, ProcessedFile, GeminiServiceResponse, GeminiTaskResultData, CompletionEnhancementOption, TaskCategory } from '../types'; 
+// Fix: Import ENHANCED_TASK_DESCRIPTIONS from the orchestration layer
+import { TaskCategory, TaskType } from '@core/enums';
+import { CompletionEnhancementOption, GeminiServiceResponse, GeminiTaskResultData, ProcessedFile } from '@core/types'; 
 import { 
   GEMINI_TEXT_MODEL, 
   PROMPT_PERSONA_BASE,
-  TASK_SPECIFIC_INSTRUCTIONS,
   TASKS_EXPECTING_JSON_RESPONSE,
   COMPLETION_ENHANCEMENT_OPTIONS, 
   TASK_CATEGORY_MAP
-} from '../constants';
-import { ENHANCED_TASK_DESCRIPTIONS as TASK_DESCRIPTIONS_FOR_PROMPT } from '../ai/orchestration';
+} from '@core/constants';
+import { TASK_SPECIFIC_INSTRUCTIONS } from '@agents/taskInstructions';
+import { ENHANCED_TASK_DESCRIPTIONS as TASK_DESCRIPTIONS_FOR_PROMPT } from '@orchestration/orchestration';
 
 
 interface ProcessTextsParams {

@@ -13,6 +13,11 @@ export default defineConfig(({ mode }) => {
       resolve: {
         alias: {
           '@': path.resolve(__dirname, '.'),
+          '@core': path.resolve(__dirname, 'core'),
+          '@agents': path.resolve(__dirname, 'agents'),
+          '@orchestration': path.resolve(__dirname, 'orchestration'),
+          '@ui': path.resolve(__dirname, 'ui'),
+          '@services': path.resolve(__dirname, 'services'),
         }
       }
     };

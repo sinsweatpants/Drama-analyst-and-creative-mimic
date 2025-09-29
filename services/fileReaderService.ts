@@ -1,5 +1,5 @@
 
-import { ProcessedFile } from '../types';
+import { ProcessedFile } from '@core/types';
 import mammoth from 'mammoth';
 
 const readFileAsText = (file: File): Promise<string> => {
