@@ -20,3 +20,4 @@ View your app in AI Studio: https://ai.studio/apps/drive/1TL8DwAlRBYEUnunNqRnY6k
    `npm run dev`
 
    oik
+# Drama-analyst-and-creative-mimic
