@@ -1,0 +1,63 @@
+import { AIAgentConfig } from '@core/types';
+import { ANALYSIS_AGENT_CONFIG } from './analysis/agent';
+import { CREATIVE_AGENT_CONFIG } from './creative/agent';
+import { INTEGRATED_AGENT_CONFIG } from './integrated/agent';
+import { COMPLETION_AGENT_CONFIG } from './completion/agent';
+import { RHYTHM_MAPPING_AGENT_CONFIG } from './rhythmMapping/agent';
+import { CHARACTER_NETWORK_AGENT_CONFIG } from './characterNetwork/agent';
+import { DIALOGUE_FORENSICS_AGENT_CONFIG } from './dialogueForensics/agent';
+import { THEMATIC_MINING_AGENT_CONFIG } from './thematicMining/agent';
+import { STYLE_FINGERPRINT_AGENT_CONFIG } from './styleFingerprint/agent';
+import { CONFLICT_DYNAMICS_AGENT_CONFIG } from './conflictDynamics/agent';
+import { ADAPTIVE_REWRITING_AGENT_CONFIG } from './adaptiveRewriting/agent';
+import { SCENE_GENERATOR_AGENT_CONFIG } from './sceneGenerator/agent';
+import { CHARACTER_VOICE_AGENT_CONFIG } from './characterVoice/agent';
+import { WORLD_BUILDER_AGENT_CONFIG } from './worldBuilder/agent';
+import { PLOT_PREDICTOR_AGENT_CONFIG } from './plotPredictor/agent';
+import { TENSION_OPTIMIZER_AGENT_CONFIG } from './tensionOptimizer/agent';
+import { AUDIENCE_RESONANCE_AGENT_CONFIG } from './audienceResonance/agent';
+import { PLATFORM_ADAPTER_AGENT_CONFIG } from './platformAdapter/agent';
+import { CHARACTER_DEEP_ANALYZER_AGENT_CONFIG } from './characterDeepAnalyzer/agent';
+import { DIALOGUE_ADVANCED_ANALYZER_AGENT_CONFIG } from './dialogueAdvancedAnalyzer/agent';
+import { VISUAL_CINEMATIC_ANALYZER_AGENT_CONFIG } from './visualCinematicAnalyzer/agent';
+import { THEMES_MESSAGES_ANALYZER_AGENT_CONFIG } from './themesMessagesAnalyzer/agent';
+import { CULTURAL_HISTORICAL_ANALYZER_AGENT_CONFIG } from './culturalHistoricalAnalyzer/agent';
+import { PRODUCIBILITY_ANALYZER_AGENT_CONFIG } from './producibilityAnalyzer/agent';
+import { TARGET_AUDIENCE_ANALYZER_AGENT_CONFIG } from './targetAudienceAnalyzer/agent';
+import { LITERARY_QUALITY_ANALYZER_AGENT_CONFIG } from './literaryQualityAnalyzer/agent';
+import { RECOMMENDATIONS_GENERATOR_AGENT_CONFIG } from './recommendationsGenerator/agent';
+
+export const AGENT_CONFIGS = Object.freeze<AIAgentConfig[]>([
+  // === CORE FOUNDATIONAL AGENTS ===
+  ANALYSIS_AGENT_CONFIG,
+  CREATIVE_AGENT_CONFIG,
+  INTEGRATED_AGENT_CONFIG,
+  COMPLETION_AGENT_CONFIG,
+  // === ADVANCED ANALYTICAL AGENTS ===
+  RHYTHM_MAPPING_AGENT_CONFIG,
+  CHARACTER_NETWORK_AGENT_CONFIG,
+  DIALOGUE_FORENSICS_AGENT_CONFIG,
+  THEMATIC_MINING_AGENT_CONFIG,
+  STYLE_FINGERPRINT_AGENT_CONFIG,
+  CONFLICT_DYNAMICS_AGENT_CONFIG,
+  // === CREATIVE GENERATION AGENTS ===
+  ADAPTIVE_REWRITING_AGENT_CONFIG,
+  SCENE_GENERATOR_AGENT_CONFIG,
+  CHARACTER_VOICE_AGENT_CONFIG,
+  WORLD_BUILDER_AGENT_CONFIG,
+  // === PREDICTIVE & OPTIMIZATION AGENTS ===
+  PLOT_PREDICTOR_AGENT_CONFIG,
+  TENSION_OPTIMIZER_AGENT_CONFIG,
+  AUDIENCE_RESONANCE_AGENT_CONFIG,
+  PLATFORM_ADAPTER_AGENT_CONFIG,
+  // === ADVANCED SPECIALIZED MODULES ===
+  CHARACTER_DEEP_ANALYZER_AGENT_CONFIG,
+  DIALOGUE_ADVANCED_ANALYZER_AGENT_CONFIG,
+  VISUAL_CINEMATIC_ANALYZER_AGENT_CONFIG,
+  THEMES_MESSAGES_ANALYZER_AGENT_CONFIG,
+  CULTURAL_HISTORICAL_ANALYZER_AGENT_CONFIG,
+  PRODUCIBILITY_ANALYZER_AGENT_CONFIG,
+  TARGET_AUDIENCE_ANALYZER_AGENT_CONFIG,
+  LITERARY_QUALITY_ANALYZER_AGENT_CONFIG,
+  RECOMMENDATIONS_GENERATOR_AGENT_CONFIG,
+]);
