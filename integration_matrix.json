@@ -1,0 +1,28 @@
+{
+  "layers": {
+    "core": {
+      "exports": ["@core/enums", "@core/types", "@core/constants"],
+      "consumedBy": ["@agents", "@orchestration", "@services", "@ui" ]
+    },
+    "agents": {
+      "exports": ["@agents/index", "@agents/taskInstructions"],
+      "dependsOn": ["@core/enums", "@core/types"],
+      "consumedBy": ["@orchestration/orchestration", "@services/geminiService"]
+    },
+    "orchestration": {
+      "exports": ["@orchestration/orchestration", "@orchestration/agentFactory"],
+      "dependsOn": ["@core/enums", "@core/types", "@agents/index"],
+      "consumedBy": ["@services/geminiService", "@ui/components/TaskSelector"]
+    },
+    "services": {
+      "exports": ["@services/fileReaderService", "@services/geminiService"],
+      "dependsOn": ["@core/constants", "@core/enums", "@core/types", "@agents/taskInstructions", "@orchestration/orchestration"],
+      "consumedBy": ["@ui/App"]
+    },
+    "ui": {
+      "exports": ["@ui/App"],
+      "dependsOn": ["@core/constants", "@core/enums", "@core/types", "@services", "@orchestration/orchestration", "@ui/icons"],
+      "entryPoints": ["ui/main.tsx", "ui/index.tsx"]
+    }
+  }
+}
