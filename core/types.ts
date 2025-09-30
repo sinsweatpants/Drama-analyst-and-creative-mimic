@@ -92,47 +92,57 @@ export interface JsonObject { [key: string]: JsonValue; }
 export type JsonArray = JsonValue[];
 export type JsonValue = JsonPrimitive | JsonObject | JsonArray;
 
+// ===== Core Domain Types =====
 export type ByteSize = number;
-export type AgentId = TaskType;
 
 export interface ProcessedFile {
-  /** Absolute path when running in Node.js contexts */
-  sourcePath?: string;
-  /** File name without path */
+  /** المسار الكامل على ويندوز */
+  absolutePath: string;
+  /** اسم الملف فقط */
   fileName: string;
-  /** MIME type if available */
+  /** النوع MIME إن عُرف */
   mimeType?: string;
-  /** Text encoding when textContent is present */
-  encoding?: 'utf8' | 'utf16le' | 'ascii';
-  /** File size in bytes */
+  /** الترميز النصي إن كان المحتوى نصياً */
+  encoding?: 'utf8'|'utf16le'|'ascii';
+  /** الحجم بالبايت */
   sizeBytes: ByteSize;
-  /** Optional textual representation */
+  /** محتوى نصي (اختياري — بديل عن البافر) */
   textContent?: string;
-  /** Base64 representation when binary payloads are required */
-  binaryContentBase64?: string;
-  /** Arbitrary metadata extracted during processing */
-  metadata?: JsonObject;
+  /** محتوى ثنائي (اختياري) */
+  bufferContentBase64?: string;
 }
+
+export type AgentId =
+  | 'adaptiveRewriting' | 'analysis' | 'audienceResonance'
+  | 'characterDeepAnalyzer' | 'characterNetwork' | 'characterVoice'
+  | 'completion' | 'conflictDynamics' | 'creative'
+  | 'culturalHistoricalAnalyzer' | 'dialogueAdvancedAnalyzer' | 'dialogueForensics'
+  | 'integrated' | 'literaryQualityAnalyzer' | 'platformAdapter'
+  | 'plotPredictor' | 'producibilityAnalyzer' | 'recommendationsGenerator'
+  | 'rhythmMapping' | 'sceneGenerator' | 'styleFingerprint'
+  | 'targetAudienceAnalyzer' | 'tensionOptimizer' | 'thematicMining'
+  | 'themesMessagesAnalyzer' | 'visualCinematicAnalyzer' | 'worldBuilder';
 
 export interface AIRequest {
   agent: AgentId;
   prompt: string;
   files?: ProcessedFile[];
-  params?: JsonObject;
-  metadata?: JsonObject;
+  params?: Record<string, unknown>;
 }
 
 export interface AIResponse {
   agent: AgentId;
+  /** نص الاستجابة الخام من النموذج */
   raw: string;
-  parsed?: JsonValue;
-  meta?: JsonObject;
+  /** إن كانت هناك محاولة لتنسيق مخرجات JSON من الوكيل */
+  parsed?: unknown;
+  /** ميتاداتا (tokens, timings, model name, status codes...) */
+  meta?: Record<string, unknown>;
 }
 
 export interface ServiceError {
   code: string;
   message: string;
-  details?: JsonObject;
   cause?: unknown;
 }
 

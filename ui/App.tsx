@@ -15,8 +15,7 @@ import { Loader } from '@ui/components/Loader';
 import { RequirementsForm } from '@ui/components/RequirementsForm';
 import { ResultsDisplay } from '@ui/components/ResultsDisplay';
 import { TaskSelector } from '@ui/components/TaskSelector';
-import { processFilesForGemini } from '@services/fileReaderService';
-import { processTextsWithGemini } from '@services/geminiService';
+import { prepareFiles, submitTask } from '@orchestration/executor';
 import {
   MIN_FILES_REQUIRED,
   TASKS_REQUIRING_COMPLETION_SCOPE,
@@ -68,7 +67,7 @@ const App: React.FC = () => {
     return files
       .map(file => {
         if (file.textContent) return file.textContent;
-        if (file.binaryContentBase64) return `[binary:${file.fileName}]`;
+        if (file.bufferContentBase64) return `[binary:${file.fileName}]`;
         return '';
       })
       .filter(Boolean)
@@ -91,11 +90,12 @@ const App: React.FC = () => {
       setUsePreviousContextForCompletion(false);
 
       try {
-        const result = await processFilesForGemini(uploadedFiles);
+        const result = await prepareFiles({ files: uploadedFiles });
         if (result.ok) {
           setProcessedFilesContent(result.value);
         } else {
-          const details = (result.error.details as Record<string, unknown> | undefined) || {};
+          const errorResult = result as { ok: false; error: { message: string; cause?: unknown } };
+          const details = (errorResult.error.cause as Record<string, unknown> | undefined) || {};
           const partialCandidate = details['partial'];
           const partial = Array.isArray(partialCandidate)
             ? (partialCandidate as ProcessedFile[])
@@ -108,7 +108,7 @@ const App: React.FC = () => {
           const failureMessage = failures
             .map(entry => `${entry.fileName ?? 'unknown'}: ${entry.reason ?? 'Unknown error'}`)
             .join('\n');
-          setError(failureMessage || result.error.message || '??? ??? ????? ?????? ??? ???????. ???? ?????? ?? ????????.');
+          setError(failureMessage || errorResult.error.message || 'An unknown error occurred during file processing.');
         }
       } catch (err: any) {
         console.error('Error processing files:', err);
@@ -174,7 +174,7 @@ const App: React.FC = () => {
     }
 
     try {
-      const result = await processTextsWithGemini({
+      const result = await submitTask({
         processedFiles: processedFilesContent,
         taskType: selectedTask,
         specialRequirements,
@@ -433,6 +433,9 @@ const App: React.FC = () => {
 };
 
 export default App;
+
+
+
 
 
 

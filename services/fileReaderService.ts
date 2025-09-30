@@ -38,17 +38,11 @@ interface FileProcessingResult {
 }
 
 const toBaseProcessedFile = (file: File): ProcessedFile => {
-  const metadata: JsonObject = {
-    lastModifiedEpochMs: file.lastModified,
-  };
-  if (file.type) {
-    metadata.mimeHint = file.type;
-  }
   return {
     fileName: file.name,
     mimeType: file.type || undefined,
     sizeBytes: file.size,
-    metadata,
+    absolutePath: file.name, // This is not the full path, but it's what we have.
   };
 };
 
@@ -87,10 +81,6 @@ const handleDocxFile = async (file: File): Promise<FileProcessingResult> => {
         ...base,
         textContent: result.value,
         encoding: 'utf8',
-        metadata: {
-          ...base.metadata,
-          mammothMessages: normalizedMessages,
-        },
       },
     };
   } catch (error: any) {
@@ -106,11 +96,7 @@ const handlePdfOrImage = async (file: File): Promise<FileProcessingResult> => {
     return {
       value: {
         ...base,
-        binaryContentBase64: base64,
-        metadata: {
-          ...base.metadata,
-          encoding: 'base64',
-        },
+        bufferContentBase64: base64,
       },
     };
   } catch (error: any) {
@@ -142,14 +128,9 @@ const processFile = async (file: File): Promise<FileProcessingResult> => {
 
   const textAttempt = await handleTextFile(file);
   if (textAttempt.value) {
-    const existingMetadata = textAttempt.value.metadata ?? {};
     return {
       value: {
         ...textAttempt.value,
-        metadata: {
-          ...existingMetadata,
-          fallbackStrategy: 'text-read',
-        },
       },
     };
   }
@@ -179,7 +160,7 @@ export const processFilesForGemini = async (files: File[]): Promise<Result<Proce
       error: {
         code: 'FILE_PROCESSING_ERROR',
         message: 'One or more files could not be processed successfully.',
-        details: {
+        cause: {
           failures,
           processedCount: processed.length,
         },

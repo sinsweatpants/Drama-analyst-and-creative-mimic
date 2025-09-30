@@ -174,3 +174,32 @@
     - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
     - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
     Γ£ô built in 4.54s
+
+### 2025-09-30 – Step 3 (`refactor(services): prompt assembly via orchestration builder`)
+
+- `npx tsc --noEmit`
+    npx tsc --noEmit
+    ui/App.tsx(98,35): error TS2339: Property 'error' does not exist on type 'Result<ProcessedFile[]>'.
+      Property 'error' does not exist on type '{ ok: true; value: ProcessedFile[]; }'.
+    ui/App.tsx(111,45): error TS2339: Property 'error' does not exist on type 'Result<ProcessedFile[]>'.
+      Property 'error' does not exist on type '{ ok: true; value: ProcessedFile[]; }'.
+
+- `npm run build`
+    npm run build
+    
+    > drama-analytica-&-creative-emissary@0.0.0 build
+    > vite build
+    
+    vite v6.3.6 building for production...
+    transforming...
+    Γ£ô 486 modules transformed.
+    rendering chunks...
+    computing gzip size...
+    dist/index.html                    2.86 kB Γöé gzip:   1.24 kB
+    dist/assets/index-CIHyxgpK.js  1,173.06 kB Γöé gzip: 302.10 kB
+    
+    (!) Some chunks are larger than 500 kB after minification. Consider:
+    - Using dynamic import() to code-split the application
+    - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+    - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+    Γ£ô built in 6.18s

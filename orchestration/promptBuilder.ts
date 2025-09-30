@@ -110,12 +110,12 @@ export const buildPromptComponents = (input: PromptBuildInput): PromptComponent[
     const header = `\n## Source ${index + 1}: ${file.fileName}${file.mimeType ? ` (${file.mimeType})` : ''}`;
     if (file.textContent) {
       components.push({ kind: 'text', content: `${header}\n${file.textContent}` });
-    } else if (file.binaryContentBase64 && file.mimeType) {
+    } else if (file.bufferContentBase64 && file.mimeType) {
       components.push({ kind: 'text', content: `${header}\n[binary attachment included]` });
       components.push({
         kind: 'inlineData',
         mimeType: file.mimeType,
-        data: file.binaryContentBase64,
+        data: file.bufferContentBase64,
         fileName: file.fileName,
       });
     } else {
