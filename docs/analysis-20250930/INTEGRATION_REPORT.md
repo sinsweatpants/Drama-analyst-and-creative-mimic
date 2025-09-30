@@ -203,3 +203,10 @@
     - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
     - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
     Γ£ô built in 6.18s
+
+
+### 2025-09-30 – Step 4 (`feat(services): return typed ProcessedFile[] from fileReaderService`)
+
+- `npx tsc --noEmit &amp;&amp; npm run build`
+    npx tsc --noEmit &amp;&amp; npm run build
+    orchestration/executor.ts(4,10): error TS2305: Module '"@services/fileReaderService"' has no exported member 'processFilesForGemini'.
