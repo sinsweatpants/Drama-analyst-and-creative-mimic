@@ -58,43 +58,69 @@ const App: React.FC = () => {
   const [apiKeyPresent, setApiKeyPresent] = useState<boolean>(true); 
 
   const generateFileHash = useCallback((files: ProcessedFile[]): string => {
-    if (!files || files.length === 0) return "";
-    const names = files.map(f => f.name).sort().join(',');
-    const totalSize = files.reduce((acc, f) => acc + f.size, 0);
+    if (!files || files.length === 0) return '';
+    const names = files.map(f => f.fileName).sort().join(',');
+    const totalSize = files.reduce((acc, f) => acc + (f.sizeBytes ?? 0), 0);
     return `${names}-${totalSize}`;
+  }, []);
+
+  const flattenProcessedFiles = useCallback((files: ProcessedFile[]): string => {
+    return files
+      .map(file => {
+        if (file.textContent) return file.textContent;
+        if (file.binaryContentBase64) return `[binary:${file.fileName}]`;
+        return '';
+      })
+      .filter(Boolean)
+      .join('\n\n---\n\n');
   }, []);
 
   useEffect(() => {
     const processAndSetFiles = async () => {
-      if (uploadedFiles.length > 0) {
-        setIsLoading(true); 
-        setError(null); 
-        setSubmissionError(null); 
-        setPreviousCompletionContext(null); 
-        setUsePreviousContextForCompletion(false);
-        try {
-          const pFiles = await processFilesForGemini(uploadedFiles);
-          setProcessedFilesContent(pFiles);
-          const fileProcessingError = pFiles.some(f => f.content.startsWith('[Error:'));
-          if (fileProcessingError) {
-            setError("حدث خطأ أثناء معالجة بعض الملفات. يرجى التحقق من صلاحيتها.");
-          }
-        } catch (err: any) {
-          console.error("Error processing files:", err);
-          setError(err.message || "فشل في معالجة ملف واحد أو أكثر. يرجى التأكد من صلاحية الملفات.");
-          setProcessedFilesContent([]);
-        } finally {
-          setIsLoading(false); 
-        }
-      } else {
-        setProcessedFilesContent([]); 
-        setError(null); 
+      if (uploadedFiles.length === 0) {
+        setProcessedFilesContent([]);
+        setError(null);
         setPreviousCompletionContext(null);
+        return;
+      }
+
+      setIsLoading(true);
+      setError(null);
+      setSubmissionError(null);
+      setPreviousCompletionContext(null);
+      setUsePreviousContextForCompletion(false);
+
+      try {
+        const result = await processFilesForGemini(uploadedFiles);
+        if (result.ok) {
+          setProcessedFilesContent(result.value);
+        } else {
+          const details = (result.error.details as Record<string, unknown> | undefined) || {};
+          const partialCandidate = details['partial'];
+          const partial = Array.isArray(partialCandidate)
+            ? (partialCandidate as ProcessedFile[])
+            : [];
+          const failuresCandidate = details['failures'];
+          const failures = Array.isArray(failuresCandidate)
+            ? (failuresCandidate as Array<{ fileName?: string; reason?: string }>)
+            : [];
+          setProcessedFilesContent(partial);
+          const failureMessage = failures
+            .map(entry => `${entry.fileName ?? 'unknown'}: ${entry.reason ?? 'Unknown error'}`)
+            .join('\n');
+          setError(failureMessage || result.error.message || '??? ??? ????? ?????? ??? ???????. ???? ?????? ?? ????????.');
+        }
+      } catch (err: any) {
+        console.error('Error processing files:', err);
+        setError(err?.message || '??? ?? ?????? ??? ???? ?? ????. ???? ?????? ?? ?????? ???????.');
+        setProcessedFilesContent([]);
+      } finally {
+        setIsLoading(false);
       }
     };
+
     processAndSetFiles();
   }, [uploadedFiles]);
-
 
   const handleFilesUploaded = useCallback((files: File[]) => {
     setUploadedFiles(files); 
@@ -173,7 +199,7 @@ const App: React.FC = () => {
           if (usePreviousContextForCompletion && previousCompletionContext && previousCompletionContext.filesHash === currentFilesHash) {
             baseContentForNextIteration = previousCompletionContext.lastCompletionOutput + "\n\n---\n\n" + result.rawText;
           } else { 
-            baseContentForNextIteration = processedFilesContent.map(f => f.content).join("\n\n---\n\n") + "\n\n---\n\n" + result.rawText;
+            baseContentForNextIteration = flattenProcessedFiles(processedFilesContent) + "\n\n---\n\n" + result.rawText;
           }
           
           setPreviousCompletionContext({
@@ -407,3 +433,9 @@ const App: React.FC = () => {
 };
 
 export default App;
+
+
+
+
+
+

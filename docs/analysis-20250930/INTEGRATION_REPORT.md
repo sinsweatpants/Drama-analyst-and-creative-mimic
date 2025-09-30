@@ -61,3 +61,116 @@
 - `docs/analysis-20250930/restructure_plan.json`
 - `docs/analysis-20250930/REDUNDANCY_REPORT.md`
 - `docs/analysis-20250930/RESTRUCTURE_PLAN.md`
+
+## Diagnostics Log
+
+### 2025-09-30 – Step 1 (`feat(core): define ProcessedFile and AI contracts; remove any placeholders`)
+
+- `npx tsc --noEmit`
+    npx tsc --noEmit
+    services/fileReaderService.ts(44,20): error TS2353: Object literal may only specify known properties, and 'name' does not exist in type 'ProcessedFile'.
+    services/fileReaderService.ts(47,20): error TS2353: Object literal may only specify known properties, and 'name' does not exist in type 'ProcessedFile'.
+    services/fileReaderService.ts(58,15): error TS2353: Object literal may only specify known properties, and 'name' does not exist in type 'ProcessedFile'.
+    services/fileReaderService.ts(65,20): error TS2353: Object literal may only specify known properties, and 'name' does not exist in type 'ProcessedFile'.
+    services/fileReaderService.ts(68,20): error TS2353: Object literal may only specify known properties, and 'name' does not exist in type 'ProcessedFile'.
+    services/fileReaderService.ts(74,11): error TS2353: Object literal may only specify known properties, and 'name' does not exist in type 'ProcessedFile'.
+    services/fileReaderService.ts(85,20): error TS2353: Object literal may only specify known properties, and 'name' does not exist in type 'ProcessedFile'.
+    services/fileReaderService.ts(91,20): error TS2353: Object literal may only specify known properties, and 'name' does not exist in type 'ProcessedFile'.
+    services/fileReaderService.ts(99,18): error TS2353: Object literal may only specify known properties, and 'name' does not exist in type 'ProcessedFile'.
+    services/fileReaderService.ts(102,18): error TS2353: Object literal may only specify known properties, and 'name' does not exist in type 'ProcessedFile'.
+    services/geminiService.ts(148,67): error TS2339: Property 'name' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(151,16): error TS2339: Property 'isBase64' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(151,33): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(151,50): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(151,89): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(152,72): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(156,23): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(156,61): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(157,33): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(159,44): error TS2339: Property 'name' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(162,16): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(162,54): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(163,33): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(165,33): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(168,16): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(168,54): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(169,33): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(171,55): error TS2339: Property 'name' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(171,71): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(174,31): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(176,31): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(178,62): error TS2339: Property 'name' does not exist on type 'ProcessedFile'.
+    ui/App.tsx(62,36): error TS2339: Property 'name' does not exist on type 'ProcessedFile'.
+    ui/App.tsx(63,56): error TS2339: Property 'size' does not exist on type 'ProcessedFile'.
+    ui/App.tsx(78,58): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+
+- ``npm run build``
+    npm run build
+    
+    > drama-analytica-&-creative-emissary@0.0.0 build
+    > vite build
+    
+    vite v6.3.6 building for production...
+    transforming...
+    Γ£ô 485 modules transformed.
+    rendering chunks...
+    computing gzip size...
+    dist/index.html                    2.86 kB Γöé gzip:   1.24 kB
+    dist/assets/index-BdotBRbO.js  1,177.43 kB Γöé gzip: 303.23 kB
+    
+    (!) Some chunks are larger than 500 kB after minification. Consider:
+    - Using dynamic import() to code-split the application
+    - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+    - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+    Γ£ô built in 7.27s
+
+### 2025-09-30 – Step 2 (`feat(services): return typed ProcessedFile[] from fileReaderService`)
+
+- `npx tsc --noEmit`
+    npx tsc --noEmit
+    services/geminiService.ts(148,67): error TS2339: Property 'name' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(151,16): error TS2339: Property 'isBase64' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(151,33): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(151,50): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(151,89): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(152,72): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(156,23): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(156,61): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(157,33): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(159,44): error TS2339: Property 'name' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(162,16): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(162,54): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(163,33): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(165,33): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(168,16): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(168,54): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(169,33): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(171,55): error TS2339: Property 'name' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(171,71): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(174,31): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(176,31): error TS2339: Property 'content' does not exist on type 'ProcessedFile'.
+    services/geminiService.ts(178,62): error TS2339: Property 'name' does not exist on type 'ProcessedFile'.
+    ui/App.tsx(98,35): error TS2339: Property 'error' does not exist on type 'Result<ProcessedFile[]>'.
+      Property 'error' does not exist on type '{ ok: true; value: ProcessedFile[]; }'.
+    ui/App.tsx(111,45): error TS2339: Property 'error' does not exist on type 'Result<ProcessedFile[]>'.
+      Property 'error' does not exist on type '{ ok: true; value: ProcessedFile[]; }'.
+
+- `npm run build`
+    npm run build
+    
+    > drama-analytica-&-creative-emissary@0.0.0 build
+    > vite build
+    
+    vite v6.3.6 building for production...
+    transforming...
+    Γ£ô 485 modules transformed.
+    rendering chunks...
+    computing gzip size...
+    dist/index.html                    2.86 kB Γöé gzip:   1.24 kB
+    dist/assets/index-KYDS5hs_.js  1,176.83 kB Γöé gzip: 302.96 kB
+    
+    (!) Some chunks are larger than 500 kB after minification. Consider:
+    - Using dynamic import() to code-split the application
+    - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+    - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+    Γ£ô built in 4.54s

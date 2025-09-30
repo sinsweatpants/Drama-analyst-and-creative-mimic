@@ -1,5 +1,4 @@
-
-import { ProcessedFile } from '@core/types';
+import { JsonObject, ProcessedFile, Result } from '@core/types';
 import mammoth from 'mammoth';
 
 const readFileAsText = (file: File): Promise<string> => {
@@ -16,8 +15,8 @@ const readFileAsBase64 = (file: File): Promise<string> => {
     const reader = new FileReader();
     reader.onload = () => {
       const result = reader.result as string;
-      // Remove "data:mime/type;base64," prefix
-      resolve(result.substring(result.indexOf(',') + 1));
+      const commaIndex = result.indexOf(',');
+      resolve(commaIndex >= 0 ? result.substring(commaIndex + 1) : result);
     };
     reader.onerror = (error) => reject(error);
     reader.readAsDataURL(file);
@@ -33,74 +32,160 @@ const readFileAsArrayBuffer = (file: File): Promise<ArrayBuffer> => {
   });
 };
 
-export const processFilesForGemini = async (files: File[]): Promise<ProcessedFile[]> => {
-  return Promise.all(
-    files.map(async (file): Promise<ProcessedFile> => {
-      const { name, type: mimeType, size } = file;
-      
-      if (mimeType === 'text/plain' || mimeType === 'text/markdown') {
-        try {
-          const content = await readFileAsText(file);
-          return { name, mimeType, content, isBase64: false, size };
-        } catch (e: any) {
-          console.error(`Error reading text file ${name} (${mimeType}):`, e);
-          return { name, mimeType, content: `[Error: تعذر قراءة الملف النصي '${name}'. السبب: ${e.message || 'فشل غير معروف في قراءة الملف.'}]`, isBase64: false, size };
-        }
-      }
-      
-      if (mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') { // .docx
-        try {
-          const arrayBuffer = await readFileAsArrayBuffer(file);
-          const result = await mammoth.extractRawText({ arrayBuffer });
-          if (!result.value || result.value.trim() === "") {
-            console.warn(`Mammoth.js extracted empty or whitespace-only content from DOCX ${name}. Messages: ${JSON.stringify(result.messages)}`);
-            return { 
-              name, 
-              mimeType, 
-              content: `[ملاحظة: لم يتم استخراج أي نص من ملف DOCX '${name}'. قد يكون الملف فارغًا تمامًا، أو يحتوي على صور/عناصر غير نصية فقط، أو أن النص لم يتم التعرف عليه. رسائل Mammoth (للتشخيص): ${JSON.stringify(result.messages)}]`, 
-              isBase64: false, 
-              size 
-            };
-          }
-          return { name, mimeType, content: result.value, isBase64: false, size };
-        } catch (error: any) {
-          console.error(`Error processing DOCX file ${name}:`, error);
-          return { name, mimeType, content: `[Error: تعذر استخراج النص من ملف DOCX '${name}'. السبب: ${error.message || 'الملف تالف أو غير مدعوم من قبل mammoth.js. يرجى التأكد أن الملف غير محمي بكلمة مرور وأن محتواه نصي بشكل أساسي.'}]`, isBase64: false, size };
-        }
-      }
-      
-      if (mimeType === 'application/msword') { // .doc
-        return { 
-          name, 
-          mimeType, 
-          content: `[ملاحظة: ملفات .doc القديمة (${name}) لا يمكن تحليلها مباشرة في المتصفح. يرجى تحويل الملف إلى .docx, .txt, أو .pdf لمعالجة المحتوى، أو تلخيص محتواه في حقول الإدخال النصية.]`, 
-          isBase64: false, 
-          size 
-        };
-      }
-      
-      if (mimeType === 'application/pdf' || mimeType.startsWith('image/')) {
-        try {
-          const content = await readFileAsBase64(file);
-          return { name, mimeType, content, isBase64: true, size };
-        } catch (e: any) {
-          console.error(`Error reading base64 file ${name} (${mimeType}):`, e);
-          // For base64, even if there's an error, the content field should be a string.
-          // isBase64: true is problematic if content is an error string. Let's set to false here.
-          // Gemini service will check isBase64 and then if content is an error string.
-          return { name, mimeType, content: `[Error: تعذر تحويل ملف '${name}' إلى base64. السبب: ${e.message || 'فشل غير معروف.'}]`, isBase64: false, size };
-        }
-      }
-      
-      // Fallback for other unknown types
-      console.warn(`Unsupported file type ${mimeType} for file ${name}. Attempting to read as text, but this might not be effective.`);
-      try {
-        const content = await readFileAsText(file);
-        return { name, mimeType, content: `[ملاحظة: تم التعامل مع الملف ${name} (${mimeType}) كملف نصي. قد لا تكون هذه المعالجة مثالية إذا لم يكن الملف نصيًا بالفعل.]\n${content}`, isBase64: false, size };
-      } catch (e: any) {
-        console.error(`Could not read file ${name} as text or base64.`, e);
-        return { name, mimeType, content: `[Error: تعذر قراءة محتوى الملف ${name} (${mimeType}). الملف قد يكون تالفًا أو من نوع غير مدعوم بشكل كامل للمعالجة المباشرة. السبب: ${e.message || 'فشل غير معروف.'}]`, isBase64: false, size };
-      }
-    })
-  );
+interface FileProcessingResult {
+  value?: ProcessedFile;
+  error?: string;
+}
+
+const toBaseProcessedFile = (file: File): ProcessedFile => {
+  const metadata: JsonObject = {
+    lastModifiedEpochMs: file.lastModified,
+  };
+  if (file.type) {
+    metadata.mimeHint = file.type;
+  }
+  return {
+    fileName: file.name,
+    mimeType: file.type || undefined,
+    sizeBytes: file.size,
+    metadata,
+  };
+};
+
+const handleTextFile = async (file: File): Promise<FileProcessingResult> => {
+  try {
+    const text = await readFileAsText(file);
+    const base = toBaseProcessedFile(file);
+    return {
+      value: {
+        ...base,
+        textContent: text,
+        encoding: 'utf8',
+      },
+    };
+  } catch (error: any) {
+    console.error(`Error reading text file ${file.name} (${file.type}):`, error);
+    return { error: error?.message || 'Unable to read text content.' };
+  }
+};
+
+const handleDocxFile = async (file: File): Promise<FileProcessingResult> => {
+  try {
+    const arrayBuffer = await readFileAsArrayBuffer(file);
+    const result = await mammoth.extractRawText({ arrayBuffer });
+    if (!result.value || result.value.trim() === '') {
+      console.warn(`Mammoth.js extracted empty content from DOCX ${file.name}. Messages: ${JSON.stringify(result.messages)}`);
+      return { error: 'DOCX extraction returned empty content.' };
+    }
+    const base = toBaseProcessedFile(file);
+    const normalizedMessages = result.messages?.map(message => ({
+      type: message.type,
+      message: message.message,
+    })) ?? [];
+    return {
+      value: {
+        ...base,
+        textContent: result.value,
+        encoding: 'utf8',
+        metadata: {
+          ...base.metadata,
+          mammothMessages: normalizedMessages,
+        },
+      },
+    };
+  } catch (error: any) {
+    console.error(`Error processing DOCX file ${file.name}:`, error);
+    return { error: error?.message || 'Failed to read DOCX via mammoth.' };
+  }
+};
+
+const handlePdfOrImage = async (file: File): Promise<FileProcessingResult> => {
+  try {
+    const base64 = await readFileAsBase64(file);
+    const base = toBaseProcessedFile(file);
+    return {
+      value: {
+        ...base,
+        binaryContentBase64: base64,
+        metadata: {
+          ...base.metadata,
+          encoding: 'base64',
+        },
+      },
+    };
+  } catch (error: any) {
+    console.error(`Error converting ${file.name} (${file.type}) to base64:`, error);
+    return { error: error?.message || 'Failed to convert file to base64.' };
+  }
+};
+
+const processFile = async (file: File): Promise<FileProcessingResult> => {
+  const mimeType = file.type;
+
+  if (mimeType === 'text/plain' || mimeType === 'text/markdown') {
+    return handleTextFile(file);
+  }
+
+  if (mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+    return handleDocxFile(file);
+  }
+
+  if (mimeType === 'application/msword') {
+    return {
+      error: 'Legacy .doc files are not supported. Please convert to .docx, .txt, or .pdf.',
+    };
+  }
+
+  if (mimeType === 'application/pdf' || mimeType.startsWith('image/')) {
+    return handlePdfOrImage(file);
+  }
+
+  const textAttempt = await handleTextFile(file);
+  if (textAttempt.value) {
+    const existingMetadata = textAttempt.value.metadata ?? {};
+    return {
+      value: {
+        ...textAttempt.value,
+        metadata: {
+          ...existingMetadata,
+          fallbackStrategy: 'text-read',
+        },
+      },
+    };
+  }
+
+  return {
+    error: textAttempt.error || `Unsupported file type: ${mimeType || 'unknown'}.`,
+  };
+};
+
+export const processFilesForGemini = async (files: File[]): Promise<Result<ProcessedFile[]>> => {
+  const processed: ProcessedFile[] = [];
+  const failures: Array<{ fileName: string; reason: string }> = [];
+
+  for (const file of files) {
+    const outcome = await processFile(file);
+    if (outcome.value) {
+      processed.push(outcome.value);
+    }
+    if (outcome.error) {
+      failures.push({ fileName: file.name, reason: outcome.error });
+    }
+  }
+
+  if (failures.length > 0) {
+    return {
+      ok: false,
+      error: {
+        code: 'FILE_PROCESSING_ERROR',
+        message: 'One or more files could not be processed successfully.',
+        details: {
+          failures,
+          processedCount: processed.length,
+        },
+      },
+    };
+  }
+
+  return { ok: true, value: processed };
 };
