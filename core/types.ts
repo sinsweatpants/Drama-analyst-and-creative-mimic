@@ -256,7 +256,6 @@ export type PotentialReport = JsonObject;
 export type InnovativeIdea = JsonObject;
 
 
-
 // واجهة نتائج التحليل المتقدمة
 export interface EnhancedAnalysisResult {
   title: string;
@@ -525,7 +524,6 @@ export interface PlotPredictorResult {
     maintainCoherence?: CoherenceCheck[]; // Checks to maintain coherence
   };
 }
-
 
 // النوع الوحيد المسموح به الآن هو النص فقط
 export type GeminiTaskResultData = string;

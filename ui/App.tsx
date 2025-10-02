@@ -48,7 +48,6 @@ const App: React.FC = () => {
   const [specialRequirements, setSpecialRequirements] = useState<string>('');
   const [additionalInfo, setAdditionalInfo] = useState<string>('');
   const [completionScope, setCompletionScope] = useState<string>('');
-
   const [selectedCompletionEnhancements, setSelectedCompletionEnhancements] = useState<TaskType[]>([]);
   const [previousCompletionContext, setPreviousCompletionContext] = useState<PreviousCompletionContext | null>(null);
   const [usePreviousContextForCompletion, setUsePreviousContextForCompletion] = useState<boolean>(false);
@@ -210,7 +209,6 @@ const App: React.FC = () => {
           } else {
             baseContentForNextIteration = flattenProcessedFiles(processedFilesContent) + "\n\n---\n\n" + result.value.raw;
           }
-
           setPreviousCompletionContext({
             filesHash: currentFilesHash,
             originalTask: selectedTask,
@@ -345,7 +343,6 @@ const App: React.FC = () => {
           )}
 
           <FileUpload uploadedFiles={uploadedFiles} onFilesUploaded={handleFilesUploaded} />
-
           <TaskSelector selectedTask={selectedTask} onTaskSelect={handleTaskSelect} />
 
           {selectedTask === TaskType.COMPLETION && (
@@ -395,14 +392,12 @@ const App: React.FC = () => {
               )}
             </div>
           )}
-
           <RequirementsForm
             specialRequirements={specialRequirements}
             additionalInfo={additionalInfo}
             onSpecialRequirementsChange={setSpecialRequirements}
             onAdditionalInfoChange={setAdditionalInfo}
           />
-
           <div className="text-center pt-4">
             <ActionButton
               onClick={handleSubmit}
