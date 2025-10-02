@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { TaskCategory, TaskType } from '@core/enums';
 import {
+  AIResponse,
   CompletionEnhancementOption,
-  GeminiServiceResponse,
   PreviousCompletionContext,
   ProcessedFile,
+  AgentId,
+  AIRequest,
 } from '@core/types';
 import { CompletionEnhancements } from '@ui/components/CompletionEnhancements';
 import { ActionButton } from '@ui/components/ActionButton';
@@ -20,7 +22,7 @@ import {
   MIN_FILES_REQUIRED,
   TASKS_REQUIRING_COMPLETION_SCOPE,
   COMPLETION_ENHANCEMENT_OPTIONS,
-  TASK_LABELS, // Use short labels for UI
+  TASK_LABELS,
   TASK_CATEGORY_MAP,
 } from '@core/constants';
 import {
@@ -37,6 +39,7 @@ import {
   CodeBracketIcon,
   ClipboardDocumentIcon,
 } from '@ui/icons';
+import { agentIdToTaskTypeMap } from '../agents/taskInstructions';
 
 const App: React.FC = () => {
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
@@ -44,17 +47,17 @@ const App: React.FC = () => {
   const [selectedTask, setSelectedTask] = useState<TaskType | null>(null);
   const [specialRequirements, setSpecialRequirements] = useState<string>('');
   const [additionalInfo, setAdditionalInfo] = useState<string>('');
-  const [completionScope, setCompletionScope] = useState<string>(''); 
-  
+  const [completionScope, setCompletionScope] = useState<string>('');
+
   const [selectedCompletionEnhancements, setSelectedCompletionEnhancements] = useState<TaskType[]>([]);
   const [previousCompletionContext, setPreviousCompletionContext] = useState<PreviousCompletionContext | null>(null);
   const [usePreviousContextForCompletion, setUsePreviousContextForCompletion] = useState<boolean>(false);
 
-  const [geminiResult, setGeminiResult] = useState<GeminiServiceResponse | null>(null);
-  const [error, setError] = useState<string | null>(null); 
-  const [submissionError, setSubmissionError] = useState<string | null>(null); 
+  const [aiResponse, setAiResponse] = useState<AIResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [apiKeyPresent, setApiKeyPresent] = useState<boolean>(true); 
+  const [apiKeyPresent, setApiKeyPresent] = useState<boolean>(true);
 
   const generateFileHash = useCallback((files: ProcessedFile[]): string => {
     if (!files || files.length === 0) return '';
@@ -94,7 +97,7 @@ const App: React.FC = () => {
         if (result.ok) {
           setProcessedFilesContent(result.value);
         } else {
-          const errorResult = result as { ok: false; error: { message: string; cause?: unknown } };
+          const errorResult = result;
           const details = (errorResult.error.cause as Record<string, unknown> | undefined) || {};
           const partialCandidate = details['partial'];
           const partial = Array.isArray(partialCandidate)
@@ -112,7 +115,7 @@ const App: React.FC = () => {
         }
       } catch (err: any) {
         console.error('Error processing files:', err);
-        setError(err?.message || '??? ?? ?????? ??? ???? ?? ????. ???? ?????? ?? ?????? ???????.');
+        setError(err?.message || 'An error occurred while processing files. Please check the console for details.');
         setProcessedFilesContent([]);
       } finally {
         setIsLoading(false);
@@ -123,20 +126,20 @@ const App: React.FC = () => {
   }, [uploadedFiles]);
 
   const handleFilesUploaded = useCallback((files: File[]) => {
-    setUploadedFiles(files); 
-    setSubmissionError(null); 
-    setGeminiResult(null);
+    setUploadedFiles(files);
+    setSubmissionError(null);
+    setAiResponse(null);
     setPreviousCompletionContext(null);
     setUsePreviousContextForCompletion(false);
     setSelectedCompletionEnhancements([]);
-  }, []); 
+  }, []);
 
   const handleTaskSelect = useCallback((task: TaskType) => {
     setSelectedTask(task);
-    setSubmissionError(null); 
-    setGeminiResult(null);
+    setSubmissionError(null);
+    setAiResponse(null);
     if (!TASKS_REQUIRING_COMPLETION_SCOPE.includes(task)) {
-      setCompletionScope(''); 
+      setCompletionScope('');
     }
     if (task !== TaskType.COMPLETION) {
       setSelectedCompletionEnhancements([]);
@@ -144,11 +147,11 @@ const App: React.FC = () => {
     if (!TASKS_REQUIRING_COMPLETION_SCOPE.includes(task)) {
         setUsePreviousContextForCompletion(false);
     }
-  }, []); 
+  }, []);
 
   const handleToggleEnhancement = useCallback((enhancementId: TaskType) => {
-    setSelectedCompletionEnhancements(prev => 
-      prev.includes(enhancementId) 
+    setSelectedCompletionEnhancements(prev =>
+      prev.includes(enhancementId)
         ? prev.filter(id => id !== enhancementId)
         : [...prev, enhancementId]
     );
@@ -156,16 +159,16 @@ const App: React.FC = () => {
 
   const handleSubmit = useCallback(async () => {
     if (!selectedTask || processedFilesContent.length < MIN_FILES_REQUIRED) {
-      setSubmissionError(`يرجى تحميل ${MIN_FILES_REQUIRED} ملف (ملفات) على الأقل، واختيار نوع الخدمة، والتأكد من معالجتها بنجاح قبل الإرسال.`);
+      setSubmissionError(`Please upload at least ${MIN_FILES_REQUIRED} file(s), select a task, and ensure they are processed successfully before submitting.`);
       return;
     }
     if (TASKS_REQUIRING_COMPLETION_SCOPE.includes(selectedTask) && !completionScope.trim()) {
-      setSubmissionError(`لهذه المهمة (${TASK_LABELS[selectedTask] || selectedTask}), يرجى تحديد "نطاق الاستكمال المطلوب".`);
+      setSubmissionError(`For this task (${TASK_LABELS[selectedTask] || selectedTask}), please specify the "Desired Completion Scope".`);
       return;
     }
 
     setSubmissionError(null);
-    setGeminiResult(null);
+    setAiResponse(null);
     setIsLoading(true);
 
     let previousContextText: string | undefined = undefined;
@@ -173,50 +176,62 @@ const App: React.FC = () => {
       previousContextText = previousCompletionContext.lastCompletionOutput;
     }
 
-    try {
-      const result = await submitTask({
-        processedFiles: processedFilesContent,
-        taskType: selectedTask,
-        specialRequirements,
-        additionalInfo,
-        completionScope: TASKS_REQUIRING_COMPLETION_SCOPE.includes(selectedTask) ? completionScope : undefined,
-        selectedCompletionEnhancements: selectedTask === TaskType.COMPLETION ? selectedCompletionEnhancements : undefined,
-        previousContextText: previousContextText,
-      });
+    const agentId = Object.keys(agentIdToTaskTypeMap).find(key => agentIdToTaskTypeMap[key as AgentId] === selectedTask) as AgentId;
 
-      setGeminiResult(result); 
+    if (!agentId) {
+        setSubmissionError(`Could not find a valid agent for the selected task: ${selectedTask}`);
+        setIsLoading(false);
+        return;
+    }
 
-      if (result.error) {
-        setSubmissionError(result.error); 
-        if (result.error.toLowerCase().includes("api_key") || result.error.includes("مفتاح")) {
-            setApiKeyPresent(false);
+    const request: AIRequest = {
+        agent: agentId,
+        prompt: specialRequirements,
+        files: processedFilesContent,
+        params: {
+            additionalInfo,
+            completionScope: TASKS_REQUIRING_COMPLETION_SCOPE.includes(selectedTask) ? completionScope : undefined,
+            selectedCompletionEnhancements: selectedTask === TaskType.COMPLETION ? selectedCompletionEnhancements : undefined,
+            previousContextText,
         }
-      } else {
-        setApiKeyPresent(true); 
-        if (TASKS_REQUIRING_COMPLETION_SCOPE.includes(selectedTask) && result.rawText && completionScope) {
+    };
+
+    try {
+      const result = await submitTask(request);
+
+      if (result.ok) {
+        setAiResponse(result.value);
+        setApiKeyPresent(true);
+        if (TASKS_REQUIRING_COMPLETION_SCOPE.includes(selectedTask) && result.value.raw && completionScope) {
           const currentFilesHash = generateFileHash(processedFilesContent);
           let baseContentForNextIteration = "";
           if (usePreviousContextForCompletion && previousCompletionContext && previousCompletionContext.filesHash === currentFilesHash) {
-            baseContentForNextIteration = previousCompletionContext.lastCompletionOutput + "\n\n---\n\n" + result.rawText;
-          } else { 
-            baseContentForNextIteration = flattenProcessedFiles(processedFilesContent) + "\n\n---\n\n" + result.rawText;
+            baseContentForNextIteration = previousCompletionContext.lastCompletionOutput + "\n\n---\n\n" + result.value.raw;
+          } else {
+            baseContentForNextIteration = flattenProcessedFiles(processedFilesContent) + "\n\n---\n\n" + result.value.raw;
           }
-          
+
           setPreviousCompletionContext({
             filesHash: currentFilesHash,
             originalTask: selectedTask,
             completionScopeOfResult: completionScope,
-            lastCompletionOutput: baseContentForNextIteration, 
+            lastCompletionOutput: baseContentForNextIteration,
           });
-          setUsePreviousContextForCompletion(true); 
+          setUsePreviousContextForCompletion(true);
         } else if (!TASKS_REQUIRING_COMPLETION_SCOPE.includes(selectedTask)){
-           setPreviousCompletionContext(null); 
+           setPreviousCompletionContext(null);
            setUsePreviousContextForCompletion(false);
+        }
+      } else {
+        const errorResult = result;
+        setSubmissionError(errorResult.error.message);
+        if (errorResult.error.message.toLowerCase().includes("api_key") || errorResult.error.message.includes("مفتاح")) {
+            setApiKeyPresent(false);
         }
       }
     } catch (e: any) {
       console.error("Submission error:", e);
-      setSubmissionError(e.message || "حدث خطأ غير متوقع أثناء الإرسال.");
+      setSubmissionError(e.message || "An unexpected error occurred during submission.");
        if (e.message && (e.message.toLowerCase().includes("api_key") || e.message.includes("مفتاح"))) {
             setApiKeyPresent(false);
         }
@@ -224,13 +239,13 @@ const App: React.FC = () => {
       setIsLoading(false);
     }
   }, [
-        processedFilesContent, 
-        selectedTask, 
-        specialRequirements, 
-        additionalInfo, 
-        completionScope, 
-        selectedCompletionEnhancements, 
-        usePreviousContextForCompletion, 
+        processedFilesContent,
+        selectedTask,
+        specialRequirements,
+        additionalInfo,
+        completionScope,
+        selectedCompletionEnhancements,
+        usePreviousContextForCompletion,
         previousCompletionContext,
         generateFileHash
     ]);
@@ -238,9 +253,9 @@ const App: React.FC = () => {
   const isProcessingFiles = isLoading && uploadedFiles.length > 0 && processedFilesContent.length !== uploadedFiles.length;
 
   const getButtonIconAndText = () => {
-    if (!selectedTask) return { icon: <SparklesIcon className="w-5 h-5" />, text: 'ابدأ المعالجة' };
-    
-    const taskLabel = TASK_LABELS[selectedTask] || 'معالجة';
+    if (!selectedTask) return { icon: <SparklesIcon className="w-5 h-5" />, text: 'Start Processing' };
+
+    const taskLabel = TASK_LABELS[selectedTask] || 'Process';
     const taskCategory = TASK_CATEGORY_MAP[selectedTask];
 
     let icon = <SparklesIcon className="w-5 h-5" />;
@@ -282,55 +297,55 @@ const App: React.FC = () => {
   };
 
   const { icon: buttonIcon, text: buttonText } = getButtonIconAndText();
-  
+
   const isTaskRequiringScope = selectedTask && TASKS_REQUIRING_COMPLETION_SCOPE.includes(selectedTask);
   let submitDisabledReason = "";
     if (uploadedFiles.length < MIN_FILES_REQUIRED) {
-        submitDisabledReason += `يرجى تحميل ${MIN_FILES_REQUIRED} ملف على الأقل. `;
+        submitDisabledReason += `Please upload at least ${MIN_FILES_REQUIRED} file. `;
     }
     if (!selectedTask) {
-        submitDisabledReason += 'يرجى اختيار نوع الخدمة. ';
+        submitDisabledReason += 'Please select a service type. ';
     }
     if (isTaskRequiringScope && !completionScope.trim()) {
-      submitDisabledReason += `لهذه المهمة، يرجى تحديد "نطاق الاستكمال المطلوب". `;
+      submitDisabledReason += `For this task, please specify the "Desired Completion Scope". `;
     }
     if (isProcessingFiles) {
-        submitDisabledReason += 'جاري معالجة الملفات المرفوعة. يرجى الانتظار. ';
+        submitDisabledReason += 'Processing uploaded files. Please wait. ';
     }
-    if (error) { 
-        submitDisabledReason += `يوجد خطأ في معالجة الملفات يمنع الإرسال. `;
+    if (error) {
+        submitDisabledReason += `There is an error in file processing that prevents submission. `;
     }
 
   const isSubmitDisabled = !!submitDisabledReason.trim() || isLoading || !apiKeyPresent;
 
-  const showIterativeCompletionOption = 
+  const showIterativeCompletionOption =
     previousCompletionContext &&
-    selectedTask && 
+    selectedTask &&
     TASKS_REQUIRING_COMPLETION_SCOPE.includes(selectedTask) &&
     generateFileHash(processedFilesContent) === previousCompletionContext.filesHash;
 
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-900 via-slate-800 to-gray-900">
-      {isLoading && <Loader message={isProcessingFiles ? "جاري معالجة الملفات..." : (selectedTask && TASK_LABELS[selectedTask] ? `جاري ${TASK_LABELS[selectedTask]}...` : "جاري معالجة طلبك...")} />}
+      {isLoading && <Loader message={isProcessingFiles ? "Processing files..." : (selectedTask && TASK_LABELS[selectedTask] ? `Running ${TASK_LABELS[selectedTask]}...` : "Processing your request...")} />}
       <Header />
       <main className="flex-grow container mx-auto px-4 py-8 md:py-12">
         <div className="max-w-4xl mx-auto space-y-8">
           {!apiKeyPresent && (
             <div className="p-4 mb-6 bg-red-800 border border-red-600 text-red-100 rounded-lg shadow-lg" role="alert">
-              <h3 className="font-bold text-lg">خطأ في مفتاح API</h3>
-              <p>مفتاح Gemini API مفقود أو غير صالح. يرجى التأكد من أن متغير البيئة <code>API_KEY</code> قد تم تكوينه بشكل صحيح لبيئة التطبيق. هذا التطبيق لا يمكنه العمل بدون مفتاح API صالح.</p>
+              <h3 className="font-bold text-lg">API Key Error</h3>
+              <p>The Gemini API key is missing or invalid. Please ensure the <code>API_KEY</code> environment variable is configured correctly for the application. This application cannot function without a valid API key.</p>
             </div>
           )}
-          {error && ( 
+          {error && (
             <div className="p-4 mb-6 bg-yellow-700 border border-yellow-500 text-yellow-100 rounded-lg shadow-lg" role="alert">
-              <h3 className="font-bold text-lg">خطأ في معالجة الملفات</h3>
+              <h3 className="font-bold text-lg">File Processing Error</h3>
               <p>{error}</p>
             </div>
           )}
 
           <FileUpload uploadedFiles={uploadedFiles} onFilesUploaded={handleFilesUploaded} />
-          
+
           <TaskSelector selectedTask={selectedTask} onTaskSelect={handleTaskSelect} />
 
           {selectedTask === TaskType.COMPLETION && (
@@ -345,20 +360,20 @@ const App: React.FC = () => {
             <div className="w-full p-6 bg-slate-800 rounded-xl shadow-xl border border-panel-border backdrop-blur-xs bg-panel space-y-4">
               <div>
                 <label htmlFor="completionScope" className="block text-lg font-medium text-slate-200 mb-2">
-                  نطاق الاستكمال المطلوب <span className="text-red-400">*</span>
+                  Desired Completion Scope <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="text"
                   id="completionScope"
                   name="completionScope"
                   className="w-full p-3 bg-slate-700 border border-slate-600 rounded-md shadow-sm focus:ring-primary focus:border-primary text-slate-100 placeholder-slate-400 text-sm"
-                  placeholder="مثال: فصل واحد، 3 مشاهد، حتى نهاية المسرحية، حلقتان..."
+                  placeholder="Example: one chapter, 3 scenes, until the end of the play, two episodes..."
                   value={completionScope}
                   onChange={(e) => setCompletionScope(e.target.value)}
                   aria-describedby="completionScopeHelp"
                 />
                 <p id="completionScopeHelp" className="mt-2 text-xs text-slate-400">
-                  يرجى تحديد مدى الاستكمال الذي ترغب به لهذه المهمة.
+                  Please specify the extent of completion you desire for this task.
                 </p>
               </div>
               {showIterativeCompletionOption && previousCompletionContext && (
@@ -371,57 +386,57 @@ const App: React.FC = () => {
                       onChange={(e) => setUsePreviousContextForCompletion(e.target.checked)}
                       className="me-2 h-4 w-4 rounded border-slate-500 bg-slate-600 text-primary focus:ring-primary-dark"
                     />
-                    استخدام نتيجة الاستكمال السابقة ("{previousCompletionContext.completionScopeOfResult}") كجزء من السياق الحالي لهذه المجموعة من الملفات؟
+                    Use the result of the previous completion ("{previousCompletionContext.completionScopeOfResult}") as part of the current context for this set of files?
                   </label>
                   <p className="mt-1 text-xs text-slate-400">
-                    سيؤدي هذا إلى إرسال المحتوى الأصلي بالإضافة إلى الاستكمال السابق إلى النموذج لمواصلة العمل.
+                    This will send the original content plus the previous completion to the model to continue the work.
                   </p>
                 </div>
               )}
             </div>
           )}
-          
+
           <RequirementsForm
             specialRequirements={specialRequirements}
             additionalInfo={additionalInfo}
             onSpecialRequirementsChange={setSpecialRequirements}
             onAdditionalInfoChange={setAdditionalInfo}
           />
-          
+
           <div className="text-center pt-4">
             <ActionButton
               onClick={handleSubmit}
               disabled={isSubmitDisabled}
               icon={buttonIcon}
               aria-label={buttonText}
-              title={submitDisabledReason.trim() || buttonText} 
+              title={submitDisabledReason.trim() || buttonText}
             >
-              {isLoading && !isProcessingFiles ? 'جاري الإرسال...' : buttonText}
+              {isLoading && !isProcessingFiles ? 'Submitting...' : buttonText}
             </ActionButton>
             {isSubmitDisabled && !isLoading && apiKeyPresent && (
                  <p className="text-sm text-yellow-400 mt-3" role="status">
                     {submitDisabledReason.trim()}
                 </p>
             )}
-             {isProcessingFiles && ( 
+             {isProcessingFiles && (
                 <p className="text-sm text-blue-400 mt-3" role="status">
-                    جاري معالجة الملفات قبل الإرسال...
+                    Processing files before submission...
                 </p>
              )}
           </div>
-          
-          {submissionError && ( 
+
+          {submissionError && (
              <div className="p-4 mt-6 bg-red-800 border border-red-600 text-red-100 rounded-lg shadow-lg" role="alert">
-                <h3 className="font-bold text-lg">خطأ في الإرسال</h3>
+                <h3 className="font-bold text-lg">Submission Error</h3>
                 <p>{submissionError}</p>
             </div>
           )}
 
-          {geminiResult && !geminiResult.error && (geminiResult.data || geminiResult.rawText) && (
+          {aiResponse && (
             <ResultsDisplay
-              resultData={geminiResult.data}
-              rawText={geminiResult.rawText}
-              error={null} 
+              resultData={aiResponse.parsed as any}
+              rawText={aiResponse.raw}
+              error={null}
               selectedTaskType={selectedTask}
             />
           )}
@@ -433,12 +448,3 @@ const App: React.FC = () => {
 };
 
 export default App;
-
-
-
-
-
-
-
-
-
