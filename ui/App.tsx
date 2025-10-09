@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { TaskCategory, TaskType } from '@core/enums';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import {
   AIResponse,
   CompletionEnhancementOption,
@@ -56,7 +57,7 @@ const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [apiKeyPresent, setApiKeyPresent] = useState<boolean>(true);
+  const [apiKeyPresent, setApiKeyPresent] = useState<boolean>(!!import.meta.env.VITE_GEMINI_API_KEY);
 
   const generateFileHash = useCallback((files: ProcessedFile[]): string => {
     if (!files || files.length === 0) return '';
@@ -95,9 +96,8 @@ const App: React.FC = () => {
         const result = await prepareFiles({ files: uploadedFiles });
         if (result.ok) {
           setProcessedFilesContent(result.value);
-        } else {
-          const errorResult = result;
-          const details = (errorResult.error.cause as Record<string, unknown> | undefined) || {};
+        } else if ('error' in result) {
+          const details = (result.error.cause as Record<string, unknown> | undefined) || {};
           const partialCandidate = details['partial'];
           const partial = Array.isArray(partialCandidate)
             ? (partialCandidate as ProcessedFile[])
@@ -110,7 +110,7 @@ const App: React.FC = () => {
           const failureMessage = failures
             .map(entry => `${entry.fileName ?? 'unknown'}: ${entry.reason ?? 'Unknown error'}`)
             .join('\n');
-          setError(failureMessage || errorResult.error.message || 'An unknown error occurred during file processing.');
+          setError(failureMessage || result.error.message || 'An unknown error occurred during file processing.');
         }
       } catch (err: any) {
         console.error('Error processing files:', err);
@@ -201,6 +201,12 @@ const App: React.FC = () => {
       if (result.ok) {
         setAiResponse(result.value);
         setApiKeyPresent(true);
+        // تسجيل النجاح
+        console.log('✅ Task completed successfully:', {
+          agent: request.agent,
+          filesCount: request.files.length,
+          timestamp: new Date().toISOString()
+        });
         if (TASKS_REQUIRING_COMPLETION_SCOPE.includes(selectedTask) && result.value.raw && completionScope) {
           const currentFilesHash = generateFileHash(processedFilesContent);
           let baseContentForNextIteration = "";
@@ -220,10 +226,9 @@ const App: React.FC = () => {
            setPreviousCompletionContext(null);
            setUsePreviousContextForCompletion(false);
         }
-      } else {
-        const errorResult = result;
-        setSubmissionError(errorResult.error.message);
-        if (errorResult.error.message.toLowerCase().includes("api_key") || errorResult.error.message.includes("مفتاح")) {
+      } else if ('error' in result) {
+        setSubmissionError(result.error.message);
+        if (result.error.message.toLowerCase().includes("api_key") || result.error.message.includes("مفتاح")) {
             setApiKeyPresent(false);
         }
       }
@@ -324,7 +329,8 @@ const App: React.FC = () => {
 
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-900 via-slate-800 to-gray-900">
+    <ErrorBoundary>
+      <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-900 via-slate-800 to-gray-900">
       {isLoading && <Loader message={isProcessingFiles ? "Processing files..." : (selectedTask && TASK_LABELS[selectedTask] ? `Running ${TASK_LABELS[selectedTask]}...` : "Processing your request...")} />}
       <Header />
       <main className="flex-grow container mx-auto px-4 py-8 md:py-12">
@@ -438,7 +444,8 @@ const App: React.FC = () => {
         </div>
       </main>
       <Footer />
-    </div>
+      </div>
+    </ErrorBoundary>
   );
 };
 

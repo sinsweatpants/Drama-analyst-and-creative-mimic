@@ -1,35 +1,146 @@
-import fs from 'fs';
-import path from 'path';
 import { ProcessedFile, Result } from '../core/types';
 
-export async function readFiles(paths: string[]): Promise<Result<ProcessedFile[]>> {
+// =====================================================
+// Browser-Compatible File Reader Service
+// =====================================================
+
+/**
+ * قراءة ملفات من المتصفح باستخدام File API
+ */
+export async function readFiles(files: File[]): Promise<Result<ProcessedFile[]>> {
   try {
-    const files: ProcessedFile[] = paths.map(p => {
-      const stat = fs.statSync(p);
-      const fileName = path.basename(p);
-      const sizeBytes = stat.size;
-      const buf = fs.readFileSync(p);
-      const text = tryDecodeUtf8(buf);
+    const processedFiles: ProcessedFile[] = await Promise.all(
+      files.map(file => processFile(file))
+    );
+
+    const successful = processedFiles.filter(f => f !== null) as ProcessedFile[];
+    const failures = processedFiles
+      .map((f, i) => (f === null ? files[i].name : null))
+      .filter(Boolean);
+
+    if (failures.length > 0) {
+      console.warn('⚠️ Some files failed to process:', failures);
+    }
+
+    if (successful.length === 0) {
       return {
-        absolutePath: path.resolve(p),
-        fileName,
-        sizeBytes,
-        textContent: text ?? undefined,
-        bufferContentBase64: text ? undefined : buf.toString('base64'),
+        ok: false,
+        error: {
+          code: 'ALL_FILES_FAILED',
+          message: 'فشلت معالجة جميع الملفات',
+          cause: { failures }
+        }
       };
-    });
-    return { ok: true, value: files };
-  } catch (e) {
-    return { ok: false, error: { code: 'FS_READ_ERROR', message: 'Failed to read files', cause: e } };
+    }
+
+    return { ok: true, value: successful };
+  } catch (e: any) {
+    return {
+      ok: false,
+      error: {
+        code: 'FILE_READ_ERROR',
+        message: 'فشل في قراءة الملفات',
+        cause: e
+      }
+    };
   }
 }
 
-function tryDecodeUtf8(buf: Buffer): string | null {
+/**
+ * معالجة ملف واحد
+ */
+async function processFile(file: File): Promise<ProcessedFile | null> {
   try {
-    const s = buf.toString('utf8');
-    // heuristic: reject if too many replacement chars
-    return /\uFFFD{3,}/.test(s) ? null : s;
-  } catch {
+    const arrayBuffer = await file.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+
+    // محاولة قراءة النص أولاً
+    let textContent: string | undefined;
+
+    // معالجة حسب نوع الملف
+    if (file.type === 'text/plain' || file.type === 'text/markdown' || file.name.endsWith('.txt') || file.name.endsWith('.md')) {
+      textContent = tryDecodeUtf8(buffer);
+    }
+    else if (file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || file.name.endsWith('.docx')) {
+      textContent = await extractDocxText(file);
+    }
+    else if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+      // PDF سيتم إرساله كـ binary للنموذج
+      textContent = undefined;
+    }
+    else if (file.type.startsWith('image/')) {
+      // الصور سيتم إرسالها كـ binary
+      textContent = undefined;
+    }
+    else {
+      // محاولة قراءة كنص
+      textContent = tryDecodeUtf8(buffer);
+    }
+
+    const processed: ProcessedFile = {
+      absolutePath: file.name, // في المتصفح لا يوجد مسار مطلق
+      fileName: file.name,
+      sizeBytes: file.size,
+      textContent,
+      bufferContentBase64: !textContent ? buffer.toString('base64') : undefined,
+    };
+
+    console.log(`✅ Processed file: ${file.name} (${formatBytes(file.size)})`);
+    return processed;
+
+  } catch (error: any) {
+    console.error(`❌ Failed to process file: ${file.name}`, error);
     return null;
   }
+}
+
+/**
+ * محاولة فك تشفير UTF-8
+ */
+function tryDecodeUtf8(buffer: Buffer): string | undefined {
+  try {
+    const text = buffer.toString('utf8');
+    // رفض إذا كان هناك الكثير من رموز الاستبدال
+    if (/\uFFFD{3,}/.test(text)) {
+      return undefined;
+    }
+    return text;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * استخراج نص من ملف DOCX
+ */
+async function extractDocxText(file: File): Promise<string | undefined> {
+  try {
+    // استيراد ديناميكي لـ mammoth
+    const mammoth = await import('mammoth');
+    const arrayBuffer = await file.arrayBuffer();
+
+    const result = await (mammoth as any).convertToPlainText({ arrayBuffer });
+
+    if (result.value && result.value.trim().length > 0) {
+      console.log(`✅ Extracted text from DOCX: ${file.name}`);
+      return result.value;
+    }
+
+    console.warn(`⚠️ DOCX extraction returned empty: ${file.name}`);
+    return undefined;
+  } catch (error) {
+    console.error(`❌ DOCX extraction failed: ${file.name}`, error);
+    return undefined;
+  }
+}
+
+/**
+ * تنسيق حجم الملف
+ */
+function formatBytes(bytes: number): string {
+  if (bytes === 0) return '0 Bytes';
+  const k = 1024;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
 }

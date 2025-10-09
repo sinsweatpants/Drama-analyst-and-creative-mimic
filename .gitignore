@@ -22,3 +22,15 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Archive and temporary files
+archive/
+*.tar.gz
+temp_*.log
+debug.log
+.tmp.driveupload/
+
+# Environment files (keep .env.example if exists)
+.env
+.env.local
+.env.production

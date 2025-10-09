@@ -16,6 +16,59 @@ export default defineConfig(({ mode }) => {
           '@ui': path.resolve(__dirname, 'ui'),
           '@services': path.resolve(__dirname, 'services'),
         }
+      },
+      build: {
+        rollupOptions: {
+          output: {
+            manualChunks: (id) => {
+              // Vendor libraries
+              if (id.includes('node_modules')) {
+                if (id.includes('react') || id.includes('react-dom')) {
+                  return 'vendor';
+                }
+                if (id.includes('@google/generative-ai')) {
+                  return 'gemini';
+                }
+                if (id.includes('mammoth')) {
+                  return 'mammoth';
+                }
+                if (id.includes('react-dropzone')) {
+                  return 'dropzone';
+                }
+                if (id.includes('@sentry')) {
+                  return 'sentry';
+                }
+                return 'vendor';
+              }
+              
+              // Application code
+              if (id.includes('/ui/')) {
+                return 'ui';
+              }
+              if (id.includes('/services/')) {
+                return 'services';
+              }
+              if (id.includes('/orchestration/')) {
+                return 'orchestration';
+              }
+              if (id.includes('/core/')) {
+                return 'core';
+              }
+              if (id.includes('/agents/')) {
+                return 'agents';
+              }
+            }
+          }
+        },
+        chunkSizeWarningLimit: 300,
+        target: 'es2022',
+        minify: 'terser',
+        terserOptions: {
+          compress: {
+            drop_console: true,
+            drop_debugger: true
+          }
+        }
       }
     };
 });
