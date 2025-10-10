@@ -1,4 +1,5 @@
 import { ProcessedFile, Result } from '../core/types';
+import { log } from './loggerService';
 
 // =====================================================
 // Browser-Compatible File Reader Service
@@ -19,7 +20,7 @@ export async function readFiles(files: File[]): Promise<Result<ProcessedFile[]>>
       .filter(Boolean);
 
     if (failures.length > 0) {
-      console.warn('⚠️ Some files failed to process:', failures);
+      log.warn('⚠️ Some files failed to process', failures, 'FileReaderService');
     }
 
     if (successful.length === 0) {
@@ -85,11 +86,11 @@ async function processFile(file: File): Promise<ProcessedFile | null> {
       bufferContentBase64: !textContent ? buffer.toString('base64') : undefined,
     };
 
-    console.log(`✅ Processed file: ${file.name} (${formatBytes(file.size)})`);
+    log.debug(`✅ Processed file: ${file.name} (${formatBytes(file.size)})`, null, 'FileReaderService');
     return processed;
 
   } catch (error: any) {
-    console.error(`❌ Failed to process file: ${file.name}`, error);
+    log.error(`❌ Failed to process file: ${file.name}`, error, 'FileReaderService');
     return null;
   }
 }
@@ -122,14 +123,14 @@ async function extractDocxText(file: File): Promise<string | undefined> {
     const result = await (mammoth as any).convertToPlainText({ arrayBuffer });
 
     if (result.value && result.value.trim().length > 0) {
-      console.log(`✅ Extracted text from DOCX: ${file.name}`);
+      log.debug(`✅ Extracted text from DOCX: ${file.name}`, null, 'FileReaderService');
       return result.value;
     }
 
-    console.warn(`⚠️ DOCX extraction returned empty: ${file.name}`);
+    log.warn(`⚠️ DOCX extraction returned empty: ${file.name}`, null, 'FileReaderService');
     return undefined;
   } catch (error) {
-    console.error(`❌ DOCX extraction failed: ${file.name}`, error);
+    log.error(`❌ DOCX extraction failed: ${file.name}`, error, 'FileReaderService');
     return undefined;
   }
 }

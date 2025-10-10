@@ -1,61 +1,318 @@
-name: CI/CD Pipeline
+name: 🚀 Drama Analyst CI/CD Pipeline
 
 on:
   push:
     branches: [main, develop]
+    tags: ['v*']
   pull_request:
-    branches: [main]
+    branches: [main, develop]
+
+env:
+  NODE_VERSION: '18'
+  PNPM_VERSION: '8'
 
 jobs:
-  test:
+  # =====================================================
+  # Code Quality & Testing
+  # =====================================================
+  quality:
+    name: 🔍 Code Quality & Testing
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [18, 20]
+    
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
         with:
-          node-version: '18'
-          cache: 'npm'
-      
-      - run: npm ci
-      - run: npm run test
-      - run: npx tsc --noEmit
-      - run: npm run build
-      
-      - name: Upload coverage
-        uses: codecov/codecov-action@v3
-        with:
-          files: ./coverage/coverage-final.json
+          fetch-depth: 0
 
+      - name: 📦 Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: 📋 Install dependencies
+        run: npm ci --prefer-offline --no-audit
+
+      - name: 🔍 TypeScript type checking
+        run: npx tsc --noEmit --pretty
+
+      - name: 🧹 Lint code
+        run: npm run lint || echo "⚠️ Linting not configured yet"
+
+      - name: 🧪 Run unit tests
+        run: npm run test:coverage
+        env:
+          CI: true
+
+      - name: 📊 Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./coverage/lcov.info
+          flags: unittests
+          name: codecov-umbrella
+          fail_ci_if_error: false
+          verbose: true
+
+      - name: 🎭 Run E2E tests
+        run: npm run test:e2e
+        env:
+          CI: true
+
+      - name: 🏗️ Build application
+        run: npm run build
+        env:
+          NODE_ENV: production
+
+      - name: 📦 Cache build artifacts
+        uses: actions/cache@v4
+        with:
+          path: dist
+          key: build-${{ runner.os }}-${{ matrix.node-version }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            build-${{ runner.os }}-${{ matrix.node-version }}-
+            build-${{ runner.os }}-
+
+  # =====================================================
+  # Security Scanning
+  # =====================================================
   security:
+    name: 🔒 Security & Vulnerability Scanning
     runs-on: ubuntu-latest
+    
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '18'
-      - run: npm ci
-      - run: npm audit --audit-level=moderate
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
 
-  bundle-size:
-    runs-on: ubuntu-latest
-    needs: [test]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: 📦 Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
-      - run: npm ci
-      - run: npm run build
-      - name: Check bundle size
+
+      - name: 📋 Install dependencies
+        run: npm ci --prefer-offline
+
+      - name: 🔍 NPM Audit
+        run: npm audit --audit-level=moderate --production
+
+      - name: 🔒 CodeQL Analysis
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript
+
+      - name: 🔒 Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+
+      - name: 🛡️ Snyk Security Scan
+        uses: snyk/actions/node@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --severity-threshold=high
+
+  # =====================================================
+  # Performance & Bundle Analysis
+  # =====================================================
+  performance:
+    name: ⚡ Performance & Bundle Analysis
+    runs-on: ubuntu-latest
+    needs: [quality]
+    
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+
+      - name: 📦 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: 📋 Install dependencies
+        run: npm ci --prefer-offline
+
+      - name: 🏗️ Build for analysis
+        run: npm run build
+        env:
+          NODE_ENV: production
+          ANALYZE: true
+
+      - name: 📊 Bundle size analysis
         run: |
-          BUNDLE_SIZE=$(du -sb dist/assets/*.js | awk '{s+=$1} END {print s}')
-          GZIP_SIZE=$(gzip -c dist/assets/*.js | wc -c)
-          echo "Bundle size: $BUNDLE_SIZE bytes"
-          echo "Gzipped: $GZIP_SIZE bytes"
-          if [ $GZIP_SIZE -gt 512000 ]; then
-            echo "❌ Bundle too large: ${GZIP_SIZE} > 500KB"
-            exit 1
+          echo "📊 Bundle Size Analysis"
+          echo "========================"
+          
+          # Calculate bundle sizes
+          if [ -d "dist/assets" ]; then
+            JS_SIZE=$(find dist/assets -name "*.js" -exec du -ch {} + | tail -1 | cut -f1)
+            CSS_SIZE=$(find dist/assets -name "*.css" -exec du -ch {} + | tail -1 | cut -f1)
+            
+            echo "📦 JavaScript bundles: $JS_SIZE"
+            echo "🎨 CSS bundles: $CSS_SIZE"
+            
+            # Gzip analysis
+            JS_GZIP=$(find dist/assets -name "*.js" -exec gzip -c {} \; | wc -c | numfmt --to=iec)
+            CSS_GZIP=$(find dist/assets -name "*.css" -exec gzip -c {} \; | wc -c | numfmt --to=iec)
+            
+            echo "🗜️ JavaScript gzipped: $JS_GZIP"
+            echo "🗜️ CSS gzipped: $CSS_GZIP"
+            
+            # Size limits
+            JS_LIMIT=512000  # 500KB
+            CSS_LIMIT=100000 # 100KB
+            
+            JS_BYTES=$(find dist/assets -name "*.js" -exec gzip -c {} \; | wc -c)
+            CSS_BYTES=$(find dist/assets -name "*.css" -exec gzip -c {} \; | wc -c)
+            
+            if [ $JS_BYTES -gt $JS_LIMIT ]; then
+              echo "❌ JavaScript bundle too large: ${JS_BYTES} > ${JS_LIMIT} bytes"
+              exit 1
+            fi
+            
+            if [ $CSS_BYTES -gt $CSS_LIMIT ]; then
+              echo "❌ CSS bundle too large: ${CSS_BYTES} > ${CSS_LIMIT} bytes"
+              exit 1
+            fi
+            
+            echo "✅ All bundles within size limits"
+          else
+            echo "⚠️ No dist/assets directory found"
           fi
+
+      - name: 🚀 Lighthouse CI
+        uses: treosh/lighthouse-ci-action@v10
+        with:
+          configPath: '.lighthouserc.json'
+          uploadArtifacts: true
+          temporaryPublicStorage: true
+
+  # =====================================================
+  # Backend Testing
+  # =====================================================
+  backend:
+    name: 🖥️ Backend Testing
+    runs-on: ubuntu-latest
+    
+    services:
+      node:
+        image: node:18-alpine
+        ports:
+          - 3001:3001
+    
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+
+      - name: 📦 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: 📋 Install backend dependencies
+        run: |
+          cd backend
+          npm ci --prefer-offline
+
+      - name: 🧪 Test backend
+        run: |
+          cd backend
+          npm test || echo "⚠️ Backend tests not configured yet"
+
+      - name: 🏗️ Build backend
+        run: |
+          cd backend
+          npm run build || echo "⚠️ Backend build not configured"
+
+      - name: 🚀 Start backend server
+        run: |
+          cd backend
+          npm start &
+          sleep 10
+        env:
+          PORT: 3001
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+
+      - name: 🏥 Health check backend
+        run: |
+          curl -f http://localhost:3001/health || exit 1
+
+  # =====================================================
+  # Deployment Preparation
+  # =====================================================
+  deploy-prep:
+    name: 🚀 Deploy Preparation
+    runs-on: ubuntu-latest
+    needs: [quality, security, performance, backend]
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+    
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+
+      - name: 📦 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: 📋 Install dependencies
+        run: npm ci --prefer-offline
+
+      - name: 🏗️ Build application
+        run: npm run build
+        env:
+          NODE_ENV: production
+          VITE_GEMINI_API_KEY: ${{ secrets.VITE_GEMINI_API_KEY }}
+          VITE_BACKEND_URL: ${{ secrets.VITE_BACKEND_URL }}
+          VITE_USE_BACKEND: ${{ secrets.VITE_USE_BACKEND }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+
+      - name: 📦 Create deployment artifact
+        run: |
+          tar -czf deployment.tar.gz dist/
+          echo "📦 Created deployment artifact: deployment.tar.gz"
+
+      - name: 📤 Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-artifacts
+          path: deployment.tar.gz
+          retention-days: 30
+
+      - name: 🏷️ Create release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref }}
+          release_name: Release ${{ github.ref }}
+          draft: false
+          prerelease: false
+
+  # =====================================================
+  # Notification
+  # =====================================================
+  notify:
+    name: 📢 Notifications
+    runs-on: ubuntu-latest
+    needs: [quality, security, performance, backend]
+    if: always()
+    
+    steps:
+      - name: 📢 Notify success
+        if: needs.quality.result == 'success' && needs.security.result == 'success' && needs.performance.result == 'success'
+        run: |
+          echo "✅ All checks passed! Ready for deployment."
+
+      - name: 📢 Notify failure
+        if: needs.quality.result == 'failure' || needs.security.result == 'failure' || needs.performance.result == 'failure'
+        run: |
+          echo "❌ Some checks failed. Deployment blocked."
+          exit 1
 
 

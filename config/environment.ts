@@ -3,7 +3,10 @@ export const config = {
     geminiKey: import.meta.env.VITE_GEMINI_API_KEY,
     geminiModel: import.meta.env.VITE_GEMINI_MODEL || 'gemini-1.5-flash',
     timeout: 60000,
-    retries: 3
+    retries: 3,
+    backendUrl: import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001',
+    useBackend: import.meta.env.VITE_USE_BACKEND === 'true',
+    fallbackDirect: import.meta.env.VITE_FALLBACK_DIRECT === 'true'
   },
   app: {
     maxFileSize: 20 * 1024 * 1024, // 20MB

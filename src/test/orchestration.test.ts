@@ -1,21 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { aiAgentOrchestra } from '@orchestration/orchestration';
 import { TaskType } from '@core/enums';
 
 // Mock the orchestration module
-const mockOrchestra = {
-  getAgentConfig: vi.fn(),
-  executeTask: vi.fn(),
-  getPerformanceMetrics: vi.fn(() => ({
-    successRate: 0.95,
-    averageExecutionTime: 1500,
-    resourceUsage: 0.7
-  }))
-};
-
 vi.mock('@orchestration/orchestration', () => ({
-  aiAgentOrchestra: mockOrchestra
+  aiAgentOrchestra: {
+    getAgentConfig: vi.fn(),
+    executeTask: vi.fn(),
+    getPerformanceMetrics: vi.fn(() => ({
+      successRate: 0.95,
+      averageExecutionTime: 1500,
+      resourceUsage: 0.7
+    }))
+  }
 }));
+
+import { aiAgentOrchestra } from '@orchestration/orchestration';
 
 describe('Orchestration System', () => {
   beforeEach(() => {
@@ -32,9 +31,9 @@ describe('Orchestration System', () => {
 
   it('should handle agent execution', async () => {
     const mockResult = { success: true, data: 'test result' };
-    mockOrchestra.executeTask.mockResolvedValue(mockResult);
+    (aiAgentOrchestra.executeTask as any).mockResolvedValue(mockResult);
 
-    const result = await mockOrchestra.executeTask(TaskType.ANALYSIS, [], {});
+    const result = await aiAgentOrchestra.executeTask(TaskType.ANALYSIS, [], {});
     expect(result).toEqual(mockResult);
   });
 });

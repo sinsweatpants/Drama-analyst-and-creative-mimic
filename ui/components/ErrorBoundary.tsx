@@ -1,4 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { log } from '@services/loggerService';
 
 interface Props {
   children: ReactNode;
@@ -22,7 +23,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('❌ Error Boundary caught an error:', error, errorInfo);
+    log.error('❌ Error Boundary caught an error', { error, errorInfo }, 'ErrorBoundary');
   }
 
   public render() {

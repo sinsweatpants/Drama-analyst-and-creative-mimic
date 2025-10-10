@@ -2,6 +2,8 @@ import { GoogleGenerativeAI, GenerativeModel } from '@google/generative-ai';
 import { AIRequest, AIResponse, Result } from '../core/types';
 import { buildPrompt } from '../orchestration/promptBuilder';
 import { config } from '../config/environment';
+import { sanitization } from './sanitizationService';
+import { log } from './loggerService';
 
 // =====================================================
 // Gemini Service Configuration
@@ -46,9 +48,9 @@ class GeminiService {
           maxOutputTokens: 8192,
         },
       });
-      console.log('✅ Gemini API initialized successfully');
+      log.info('✅ Gemini API initialized successfully', null, 'GeminiService');
     } catch (error) {
-      console.error('❌ Failed to initialize Gemini:', error);
+      log.error('❌ Failed to initialize Gemini', error, 'GeminiService');
       throw error;
     }
   }
@@ -62,7 +64,7 @@ class GeminiService {
 
     for (let attempt = 1; attempt <= this.config.maxRetries; attempt++) {
       try {
-        console.log(`🔄 Gemini API call attempt ${attempt}/${this.config.maxRetries}`);
+        log.debug(`🔄 Gemini API call attempt ${attempt}/${this.config.maxRetries}`, null, 'GeminiService');
 
         const timeoutPromise = new Promise<never>((_, reject) => {
           setTimeout(() => reject(new Error('Request timeout')), this.config.timeout);
@@ -78,16 +80,16 @@ class GeminiService {
           throw new Error('Empty response from Gemini');
         }
 
-        console.log('✅ Gemini API call successful');
+        log.info('✅ Gemini API call successful', null, 'GeminiService');
         return text;
 
       } catch (error: any) {
         lastError = error;
-        console.error(`❌ Gemini API error (attempt ${attempt}):`, error.message);
+        log.error(`❌ Gemini API error (attempt ${attempt})`, error, 'GeminiService');
 
         if (attempt < this.config.maxRetries) {
           const delay = this.config.retryDelay * attempt;
-          console.log(`⏳ Retrying in ${delay}ms...`);
+          log.debug(`⏳ Retrying in ${delay}ms...`, null, 'GeminiService');
           await new Promise(resolve => setTimeout(resolve, delay));
         }
       }
@@ -108,14 +110,16 @@ const geminiService = new GeminiService();
 
 export async function callModel(req: AIRequest): Promise<Result<AIResponse>> {
   try {
-    const prompt = buildPrompt(req);
+    // Sanitize request before processing
+    const sanitizedReq = sanitization.aiRequest(req);
+    const prompt = buildPrompt(sanitizedReq);
 
-    console.log('📤 Sending request to Gemini...');
+    log.info('📤 Sending request to Gemini...', null, 'GeminiService');
     const raw = await geminiService.generateContent(prompt);
 
     const res: AIResponse = {
-      agent: req.agent,
-      raw,
+      agent: sanitizedReq.agent,
+      raw: sanitization.html(raw), // Sanitize the raw response
       meta: {
         provider: 'gemini',
         model: import.meta.env.VITE_GEMINI_MODEL || 'gemini-2.0-flash-exp',
@@ -125,7 +129,7 @@ export async function callModel(req: AIRequest): Promise<Result<AIResponse>> {
 
     return { ok: true, value: res };
   } catch (e: any) {
-    console.error('❌ Model call failed:', e);
+    log.error('❌ Model call failed', e, 'GeminiService');
 
     let userMessage = 'فشل الاتصال بخدمة الذكاء الاصطناعي';
     let errorCode = 'MODEL_CALL_FAILED';

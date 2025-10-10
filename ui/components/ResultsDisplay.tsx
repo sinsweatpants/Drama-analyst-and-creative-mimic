@@ -4,6 +4,7 @@ import { GeminiTaskResultData } from '@core/types';
 import { ClipboardDocumentIcon } from '@ui/icons';
 import { ENHANCED_TASK_DESCRIPTIONS as TASK_DESCRIPTIONS } from '@orchestration/orchestration';
 import { ActionButton } from '@ui/components/ActionButton';
+import { log } from '@services/loggerService';
 
 interface CopyButtonProps {
   textToCopy: string;
@@ -20,7 +21,7 @@ const CopyButton: React.FC<CopyButtonProps> = ({ textToCopy, className }) => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000); // Reset after 2 seconds
     } catch (err) {
-      console.error('Failed to copy text: ', err);
+      log.error('Failed to copy text', err, 'ResultsDisplay');
       alert('فشل نسخ النص!');
     }
   }, [textToCopy]);

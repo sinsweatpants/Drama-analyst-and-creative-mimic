@@ -1,6 +1,7 @@
 import { AIRequest, AIResponse, Result, ProcessedFile } from '@core/types';
 import { readFiles } from '@services/fileReaderService';
-import { callModel } from '@services/geminiService';
+import { callModel } from '@services/apiService';
+import { log } from '@services/loggerService';
 
 export interface PrepareFilesRequest {
   files: File[];
@@ -10,7 +11,7 @@ export interface PrepareFilesRequest {
  * معالجة الملفات المرفوعة من المتصفح
  */
 export const prepareFiles = async (request: PrepareFilesRequest): Promise<Result<ProcessedFile[]>> => {
-  console.log(`📂 Processing ${request.files.length} file(s)...`);
+  log.info(`📂 Processing ${request.files.length} file(s)...`, null, 'Executor');
 
   if (request.files.length === 0) {
     return {
@@ -45,7 +46,7 @@ export const prepareFiles = async (request: PrepareFilesRequest): Promise<Result
  * إرسال المهمة إلى النموذج
  */
 export const submitTask = async (request: AIRequest): Promise<Result<AIResponse>> => {
-  console.log(`🚀 Submitting task with agent: ${request.agent}`);
+  log.info(`🚀 Submitting task with agent: ${request.agent}`, null, 'Executor');
 
   // التحقق من وجود ملفات
   if (!request.files || request.files.length === 0) {
