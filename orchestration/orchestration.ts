@@ -2,6 +2,7 @@
 import { TaskType } from '@core/enums';
 import { AGENT_CONFIGS } from '@agents/index';
 import { AIAgentCapabilities, AIAgentConfig } from '@core/types';
+import { log } from '@services/loggerService';
 
 // =====================================
 // AI AGENT ORCHESTRATION SYSTEM
@@ -378,7 +379,7 @@ export const AI_AGENT_DEV_UTILS = process.env.NODE_ENV === 'development' ? {
    * Validate agent configuration completeness
    */
   validateAgentConfiguration: (): boolean => {
-    console.group('🤖 AI Agent Orchestra Validation');
+    log.info('🤖 AI Agent Orchestra Validation', null, 'Orchestration');
     
     const allTaskTypes = Object.values(TaskType);
     const configuredAgents = Array.from(aiAgentOrchestra.getAllAgents().keys());
@@ -407,12 +408,11 @@ export const AI_AGENT_DEV_UTILS = process.env.NODE_ENV === 'development' ? {
       }
     });
     
-    console.log('📊 Agent Statistics:', agentStats);
-    console.log('❌ Missing Agents:', missingAgents);
+    log.info('📊 Agent Statistics', agentStats, 'Orchestration');
+    log.info('❌ Missing Agents', missingAgents, 'Orchestration');
     
     const isValid = missingAgents.length === 0;
-    console.log(`✅ Agent Orchestra is ${isValid ? 'complete' : 'incomplete'}`);
-    console.groupEnd();
+    log.info(`✅ Agent Orchestra is ${isValid ? 'complete' : 'incomplete'}`, null, 'Orchestration');
     
     return isValid;
   },
@@ -421,7 +421,7 @@ export const AI_AGENT_DEV_UTILS = process.env.NODE_ENV === 'development' ? {
    * Performance benchmark simulation
    */
   runPerformanceBenchmark: (): void => {
-    console.group('⚡ AI Agent Performance Benchmark');
+    log.info('⚡ AI Agent Performance Benchmark', null, 'Orchestration');
     
     const agents = aiAgentOrchestra.getAllAgents();
     const benchmarkResults: any[] = [];
@@ -438,8 +438,7 @@ export const AI_AGENT_DEV_UTILS = process.env.NODE_ENV === 'development' ? {
       });
     });
     
-    console.table(benchmarkResults);
-    console.groupEnd();
+    log.info('Performance Benchmark Results', benchmarkResults, 'Orchestration');
   }
 } : undefined;
 

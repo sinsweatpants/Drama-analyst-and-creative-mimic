@@ -66,7 +66,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onFilesUploaded, uploade
 
 
   return (
-    <div className="w-full p-6 bg-slate-800 rounded-xl shadow-xl border border-panel-border backdrop-blur-xs bg-panel">
+    <div className="w-full p-6 bg-slate-800 rounded-xl shadow-xl border border-panel-border backdrop-blur-xs bg-panel" data-testid="file-upload">
       <h3 className="text-2xl font-semibold mb-4 text-primary-light flex items-center">
         <UploadIcon className="w-7 h-7 me-2" /> تحميل النصوص والمستندات والصور
       </h3>

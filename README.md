@@ -1,23 +1,85 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# المحلل الدرامي والمبدع المحاكي
+# Drama Analyst & Creative Mimic
 
-# Run and deploy your AI Studio app
+نظام ذكاء اصطناعي متقدم لتحليل النصوص الدرامية وتوليد محتوى إبداعي باستخدام 29 وكيل AI متخصص.
 
-This contains everything you need to run your app locally.
+## 🚀 البدء السريع
 
-View your app in AI Studio: https://ai.studio/apps/drive/1TL8DwAlRBYEUnunNqRnY6kQPv2KJSFPm
+### المتطلبات
+- Node.js 18+
+- npm أو yarn
+- مفتاح Gemini API
 
-## Run Locally
+### التثبيت
 
-**Prerequisites:**  Node.js
+1. **استنساخ المشروع**
+   ```bash
+   git clone <repository-url>
+   cd Drama-analyst-and-creative-mimic
+   ```
 
+2. **تثبيت التبعيات**
+   ```bash
+   npm install
+   ```
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+3. **إعداد متغيرات البيئة**
+   ```bash
+   cp .env.example .env
+   ```
 
-   oik
-# Drama-analyst-and-creative-mimic
+   افتح `.env` وأضف مفتاح Gemini API:
+   ```env
+   VITE_GEMINI_API_KEY=your_actual_api_key_here
+   VITE_GEMINI_MODEL=gemini-1.5-flash
+   ```
+
+### ملاحظات الأمان:
+- لا ترفع ملف `.env` إلى نظام التحكم في الإصدارات
+- استخدم `.env.example` كقالب للمتغيرات المطلوبة
+- تأكد من تأمين مفاتيح API في بيئات الإنتاج
+- التطبيق يتحقق من وجود مفتاح API عند البدء
+
+4. **تشغيل المشروع**
+   ```bash
+   npm run dev
+   ```
+
+5. **افتح المتصفح**
+   ```
+   http://localhost:5173
+   ```
+
+## 📦 البناء للإنتاج
+
+```bash
+npm run build
+npm run preview
+```
+
+## 🧪 الاختبار
+
+```bash
+npm test
+```
+
+## 📚 التوثيق
+
+راجع [CLAUDE.md](CLAUDE.md) لتفاصيل البنية المعمارية والتطوير.
+
+## 🔑 الحصول على Gemini API Key
+
+1. زر [Google AI Studio](https://aistudio.google.com/app/apikey)
+2. سجل الدخول بحساب Google
+3. انقر "Create API Key"
+4. انسخ المفتاح إلى ملف `.env`
+
+## ⚠️ ملاحظات الأمان
+
+- **لا تشارك** مفتاح API الخاص بك
+- في الإنتاج، استخدم Backend Proxy لإخفاء المفتاح
+- راجع [PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md) للمزيد
+
+## 📄 الترخيص
+
+[أضف معلومات الترخيص هنا]

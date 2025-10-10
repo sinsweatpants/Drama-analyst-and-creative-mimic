@@ -40,6 +40,10 @@
     },
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "baseUrl": "."
+    "baseUrl": ".",
+    "noUncheckedIndexedAccess": true,
+    "strictNullChecks": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true
   }
 }

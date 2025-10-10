@@ -26,6 +26,7 @@ export const ActionButton: React.FC<ActionButtonProps> = ({ children, variant = 
   return (
     <button
       className={`${baseClasses} ${variantClasses} ${className}`}
+      data-testid="submit-button"
       {...props}
     >
       {icon && <span className="me-2">{icon}</span>}

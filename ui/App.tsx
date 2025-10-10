@@ -1,5 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { TaskCategory, TaskType } from '@core/enums';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { Loader } from './components/Loader';
+import { log } from '@services/loggerService';
+import { sendGAEvent, sendPageView } from '@services/analyticsService';
+import { getUptimeMonitoringService } from '@services/uptimeMonitoringService';
 import {
   AIResponse,
   CompletionEnhancementOption,
@@ -8,15 +13,16 @@ import {
   AgentId,
   AIRequest,
 } from '@core/types';
-import { CompletionEnhancements } from '@ui/components/CompletionEnhancements';
 import { ActionButton } from '@ui/components/ActionButton';
-import { FileUpload } from '@ui/components/FileUpload';
 import { Footer } from '@ui/components/Footer';
 import { Header } from '@ui/components/Header';
-import { Loader } from '@ui/components/Loader';
-import { RequirementsForm } from '@ui/components/RequirementsForm';
-import { ResultsDisplay } from '@ui/components/ResultsDisplay';
-import { TaskSelector } from '@ui/components/TaskSelector';
+import { 
+  LazyResultsDisplay,
+  LazyTaskSelector,
+  LazyFileUpload,
+  LazyCompletionEnhancements,
+  LazyRequirementsForm
+} from '@ui/components/LazyComponents';
 import { prepareFiles, submitTask } from '@orchestration/executor';
 import {
   MIN_FILES_REQUIRED,
@@ -56,7 +62,7 @@ const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [apiKeyPresent, setApiKeyPresent] = useState<boolean>(true);
+  const [apiKeyPresent, setApiKeyPresent] = useState<boolean>(!!import.meta.env.VITE_GEMINI_API_KEY);
 
   const generateFileHash = useCallback((files: ProcessedFile[]): string => {
     if (!files || files.length === 0) return '';
@@ -74,6 +80,22 @@ const App: React.FC = () => {
       })
       .filter(Boolean)
       .join('\n\n---\n\n');
+  }, []);
+
+  // Initialize app and track analytics
+  useEffect(() => {
+    log.info('🚀 Drama Analyst App initialized', null, 'App');
+    
+    // Track app initialization in analytics
+    sendPageView();
+    sendGAEvent('app_initialized', {
+      timestamp: Date.now(),
+      user_agent: navigator.userAgent,
+      screen_resolution: `${screen.width}x${screen.height}`,
+      viewport_size: `${window.innerWidth}x${window.innerHeight}`,
+      language: navigator.language,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+    });
   }, []);
 
   useEffect(() => {
@@ -95,9 +117,8 @@ const App: React.FC = () => {
         const result = await prepareFiles({ files: uploadedFiles });
         if (result.ok) {
           setProcessedFilesContent(result.value);
-        } else {
-          const errorResult = result;
-          const details = (errorResult.error.cause as Record<string, unknown> | undefined) || {};
+        } else if ('error' in result) {
+          const details = (result.error.cause as Record<string, unknown> | undefined) || {};
           const partialCandidate = details['partial'];
           const partial = Array.isArray(partialCandidate)
             ? (partialCandidate as ProcessedFile[])
@@ -110,10 +131,10 @@ const App: React.FC = () => {
           const failureMessage = failures
             .map(entry => `${entry.fileName ?? 'unknown'}: ${entry.reason ?? 'Unknown error'}`)
             .join('\n');
-          setError(failureMessage || errorResult.error.message || 'An unknown error occurred during file processing.');
+          setError(failureMessage || result.error.message || 'An unknown error occurred during file processing.');
         }
       } catch (err: any) {
-        console.error('Error processing files:', err);
+        log.error('Error processing files', err, 'App');
         setError(err?.message || 'An error occurred while processing files. Please check the console for details.');
         setProcessedFilesContent([]);
       } finally {
@@ -201,6 +222,27 @@ const App: React.FC = () => {
       if (result.ok) {
         setAiResponse(result.value);
         setApiKeyPresent(true);
+        // تسجيل النجاح
+        log.info('✅ Task completed successfully', {
+          agent: request.agent,
+          filesCount: request.files.length,
+          timestamp: new Date().toISOString()
+        });
+        
+        // Track task completion in analytics
+        sendGAEvent('task_completed', {
+          agent: request.agent,
+          file_count: request.files.length,
+          total_file_size: request.files.reduce((sum, file) => sum + (file.size || 0), 0),
+          completion_scope: request.parameters?.completionScope,
+          timestamp: Date.now()
+        });
+        
+        // Track request in uptime monitoring
+        const uptimeService = getUptimeMonitoringService();
+        if (uptimeService) {
+          uptimeService.incrementRequestCount();
+        }
         if (TASKS_REQUIRING_COMPLETION_SCOPE.includes(selectedTask) && result.value.raw && completionScope) {
           const currentFilesHash = generateFileHash(processedFilesContent);
           let baseContentForNextIteration = "";
@@ -220,18 +262,47 @@ const App: React.FC = () => {
            setPreviousCompletionContext(null);
            setUsePreviousContextForCompletion(false);
         }
-      } else {
-        const errorResult = result;
-        setSubmissionError(errorResult.error.message);
-        if (errorResult.error.message.toLowerCase().includes("api_key") || errorResult.error.message.includes("مفتاح")) {
+      } else if ('error' in result) {
+        setSubmissionError(result.error.message);
+        if (result.error.message.toLowerCase().includes("api_key") || result.error.message.includes("مفتاح")) {
             setApiKeyPresent(false);
+        }
+        
+        // Track task failure in analytics
+        sendGAEvent('task_failed', {
+          agent: request.agent,
+          error_type: result.error.type || 'unknown',
+          error_message: result.error.message || 'Unknown error',
+          file_count: request.files.length,
+          timestamp: Date.now()
+        });
+        
+        // Track error in uptime monitoring
+        const uptimeService = getUptimeMonitoringService();
+        if (uptimeService) {
+          uptimeService.incrementErrorCount();
         }
       }
     } catch (e: any) {
-      console.error("Submission error:", e);
+      log.error("Submission error", e, 'App');
       setSubmissionError(e.message || "An unexpected error occurred during submission.");
        if (e.message && (e.message.toLowerCase().includes("api_key") || e.message.includes("مفتاح"))) {
             setApiKeyPresent(false);
+        }
+        
+        // Track unexpected error in analytics
+        sendGAEvent('task_error', {
+          agent: request.agent,
+          error_type: 'unexpected_error',
+          error_message: e.message || 'Unknown error',
+          file_count: request.files.length,
+          timestamp: Date.now()
+        });
+        
+        // Track error in uptime monitoring
+        const uptimeService = getUptimeMonitoringService();
+        if (uptimeService) {
+          uptimeService.incrementErrorCount();
         }
     } finally {
       setIsLoading(false);
@@ -324,10 +395,11 @@ const App: React.FC = () => {
 
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-900 via-slate-800 to-gray-900">
+    <ErrorBoundary>
+      <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-900 via-slate-800 to-gray-900">
       {isLoading && <Loader message={isProcessingFiles ? "Processing files..." : (selectedTask && TASK_LABELS[selectedTask] ? `Running ${TASK_LABELS[selectedTask]}...` : "Processing your request...")} />}
       <Header />
-      <main className="flex-grow container mx-auto px-4 py-8 md:py-12">
+      <main className="flex-grow container mx-auto px-4 py-8 md:py-12" data-testid="main-content">
         <div className="max-w-4xl mx-auto space-y-8">
           {!apiKeyPresent && (
             <div className="p-4 mb-6 bg-red-800 border border-red-600 text-red-100 rounded-lg shadow-lg" role="alert">
@@ -342,11 +414,11 @@ const App: React.FC = () => {
             </div>
           )}
 
-          <FileUpload uploadedFiles={uploadedFiles} onFilesUploaded={handleFilesUploaded} />
-          <TaskSelector selectedTask={selectedTask} onTaskSelect={handleTaskSelect} />
+          <LazyFileUpload uploadedFiles={uploadedFiles} onFilesUploaded={handleFilesUploaded} />
+          <LazyTaskSelector selectedTask={selectedTask} onTaskSelect={handleTaskSelect} />
 
           {selectedTask === TaskType.COMPLETION && (
-            <CompletionEnhancements
+            <LazyCompletionEnhancements
               availableEnhancements={COMPLETION_ENHANCEMENT_OPTIONS}
               selectedEnhancements={selectedCompletionEnhancements}
               onToggleEnhancement={handleToggleEnhancement}
@@ -428,7 +500,7 @@ const App: React.FC = () => {
           )}
 
           {aiResponse && (
-            <ResultsDisplay
+            <LazyResultsDisplay
               resultData={aiResponse.parsed as any}
               rawText={aiResponse.raw}
               error={null}
@@ -438,7 +510,8 @@ const App: React.FC = () => {
         </div>
       </main>
       <Footer />
-    </div>
+      </div>
+    </ErrorBoundary>
   );
 };
 
