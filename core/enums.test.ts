@@ -90,23 +90,23 @@ describe('Enums', () => {
 
   describe('TaskCategory', () => {
     it('should have CORE category', () => {
-      expect(TaskCategory.CORE).toBe('أساسي');
+      expect(TaskCategory.CORE).toBe('المهام الأساسية');
     });
 
     it('should have ANALYSIS category', () => {
-      expect(TaskCategory.ANALYSIS).toBe('تحليلي');
+      expect(TaskCategory.ANALYSIS).toBe('التحليلات');
     });
 
     it('should have CREATIVE category', () => {
-      expect(TaskCategory.CREATIVE).toBe('إبداعي');
+      expect(TaskCategory.CREATIVE).toBe('الإبداع');
     });
 
     it('should have PREDICTIVE category', () => {
-      expect(TaskCategory.PREDICTIVE).toBe('تنبؤي وتوليدي');
+      expect(TaskCategory.PREDICTIVE).toBe('التنبؤ والتحسين');
     });
 
     it('should have ADVANCED_MODULES category', () => {
-      expect(TaskCategory.ADVANCED_MODULES).toBe('وحدات متقدمة');
+      expect(TaskCategory.ADVANCED_MODULES).toBe('الوحدات المتخصصة');
     });
 
     it('should have all categories as Arabic strings', () => {
@@ -127,7 +127,7 @@ describe('Enums', () => {
 
     it('should allow valid TaskCategory values', () => {
       const category: TaskCategory = TaskCategory.CORE;
-      expect(category).toBe('أساسي');
+      expect(category).toBe('المهام الأساسية');
     });
 
     it('should have unique task type values', () => {
